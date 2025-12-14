@@ -1,8 +1,15 @@
 // 快速測試 MongoDB 連線
 const { MongoClient } = require('mongodb');
 
-// 從環境變數或直接指定
-const uri = process.env.MONGODB_URI || 'mongodb+srv://henrysun0605_db_user:你的密碼@cluster0.cshvcyj.mongodb.net/smart-finance?retryWrites=true&w=majority';
+// ⚠️ 請使用環境變數，不要硬編碼連線資訊！
+// 設定方式：export MONGODB_URI="mongodb+srv://..."
+const uri = process.env.MONGODB_URI;
+
+if (!uri) {
+  console.error('❌ 錯誤：請設定 MONGODB_URI 環境變數');
+  console.error('   例如：export MONGODB_URI="mongodb+srv://..."');
+  process.exit(1);
+}
 
 async function testConnection() {
   console.log('🔌 正在測試 MongoDB 連線...');
