@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { userStorage, goalsStorage } from "@/lib/storage";
 import { fetchRecords } from "@/lib/apiClient";
-import { generateMockGoals } from "@/lib/mockData";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { format, subDays } from "date-fns";
 import Layout from "@/components/layout/Layout";
@@ -35,12 +34,7 @@ export default function DashboardPage() {
 
       // Goals 仍使用 localStorage（未來也會遷移）
       const userId = session.user.id;
-      let userGoals = goalsStorage.getAll(userId);
-      if (userGoals.length === 0) {
-        const mockGoals = generateMockGoals(userId);
-        mockGoals.forEach((goal) => goalsStorage.create(goal));
-        userGoals = goalsStorage.getAll(userId);
-      }
+      const userGoals = goalsStorage.getAll(userId);
       setGoals(userGoals);
     } catch (error) {
       console.error('Failed to load data:', error);

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { userStorage, plansStorage, recordsStorage, goalsStorage } from "@/lib/storage";
-import { generateMockPlan } from "@/lib/mockData";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -47,10 +46,8 @@ export default function PlanningPage() {
       return;
     }
 
-    // Generate mock plan (in real app, this would call LLM API)
-    const mockPlan = generateMockPlan(user.id);
-    plansStorage.create(mockPlan);
-    loadLatestPlan();
+    // TODO: 連接真實的 LLM API 生成財務規劃
+    alert("財務規劃功能開發中，即將推出！");
 
     setIsLoading(false);
   };
