@@ -31,11 +31,11 @@ body {
   }
   
   .bg-planova-gradient {
-    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    background: linear-gradient(135deg, #5F9EA0 0%, #FF7F50 100%);
   }
   
   .text-planova-gradient {
-    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    background: linear-gradient(135deg, #5F9EA0 0%, #FF7F50 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;

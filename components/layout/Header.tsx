@@ -50,10 +50,10 @@ export default function Header() {
   const isDark = theme === "dark";
 
   return (
-    <header className="bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 px-6 py-4 sticky top-0 z-50 transition-colors shadow-sm">
+    <header className="bg-planova-cadetBlue px-6 py-4 sticky top-0 z-50 transition-colors shadow-md">
       <div className="flex items-center justify-between">
         {/* Planova 標誌 - 左側 */}
-        <div className="bg-planova-gradient px-6 py-2 rounded-lg">
+        <div className="px-6 py-2">
           <h1 className="text-xl font-bold text-white">Planova</h1>
         </div>
 
@@ -64,13 +64,13 @@ export default function Header() {
               variant="ghost"
               size="sm"
               onClick={() => setTheme(isDark ? "light" : "dark")}
-              className="p-2"
+              className="p-2 hover:bg-white/20"
               title={isDark ? "切換到日間模式" : "切換到深夜模式"}
             >
               {isDark ? (
-                <Sun className="w-4 h-4 text-yellow-500" />
+                <Sun className="w-4 h-4 text-white" />
               ) : (
-                <Moon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                <Moon className="w-4 h-4 text-white" />
               )}
             </Button>
           )}
@@ -78,14 +78,14 @@ export default function Header() {
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-white/20 transition-colors"
               >
-                <User className="w-4 h-4 text-gray-500 dark:text-gray-300" />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-100">
+                <User className="w-4 h-4 text-white" />
+                <span className="text-sm font-medium text-white">
                   {session.user.name || session.user.email}
                 </span>
                 <ChevronDown className={cn(
-                  "w-4 h-4 text-gray-500 dark:text-gray-300 transition-transform",
+                  "w-4 h-4 text-white transition-transform",
                   isDropdownOpen && "rotate-180"
                 )} />
               </button>
@@ -96,14 +96,14 @@ export default function Header() {
                   <Link
                     href="/settings"
                     onClick={() => setIsDropdownOpen(false)}
-                    className="flex items-center px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
+                    className="flex items-center px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-planova-cadetBlue/10 hover:text-planova-cadetBlue dark:hover:text-planova-cadetBlueLight transition-colors"
                   >
                     <Settings className="w-4 h-4 mr-3" />
                     設定
                   </Link>
                   <button
                     onClick={handleLogout}
-                    className="w-full flex items-center px-4 py-3 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
+                    className="w-full flex items-center px-4 py-3 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                   >
                     <LogOut className="w-4 h-4 mr-3" />
                     登出

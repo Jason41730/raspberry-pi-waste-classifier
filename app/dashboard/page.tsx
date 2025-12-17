@@ -159,7 +159,7 @@ export default function DashboardPage() {
                   {formatCurrency(stats.balance)}
                 </p>
               </div>
-              <div className="p-3 bg-planova-gradient rounded-full">
+              <div className="p-3 bg-planova-cadetBlue rounded-full">
                 <DollarSign className="w-6 h-6 text-white" />
               </div>
             </div>
@@ -196,7 +196,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2">
                         <div
-                          className="bg-planova-gradient h-2 rounded-full transition-all"
+                          className="bg-planova-cadetBlue h-2 rounded-full transition-all"
                           style={{ width: `${Math.min(progress, 100)}%` }}
                         />
                       </div>

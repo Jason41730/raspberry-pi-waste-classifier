@@ -100,7 +100,7 @@ export default function LoginPage() {
 
         <div className="mt-6 text-center text-sm">
           <span className="text-gray-600 dark:text-gray-400">還沒有帳號？</span>{" "}
-          <Link href="/register" className="text-planova-primary hover:text-planova-primaryDark font-medium">
+          <Link href="/register" className="text-planova-cadetBlue hover:text-planova-cadetBlueDark font-medium">
             立即註冊
           </Link>
         </div>

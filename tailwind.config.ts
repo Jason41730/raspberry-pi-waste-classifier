@@ -13,15 +13,17 @@ const config: Config = {
         background: "var(--background)",
         foreground: "var(--foreground)",
         planova: {
-          primary: "#6366f1", // Indigo-500
-          primaryDark: "#4f46e5", // Indigo-600
-          primaryLight: "#818cf8", // Indigo-400
-          secondary: "#8b5cf6", // Violet-500
-          accent: "#a855f7", // Purple-500
-          gradient: {
-            from: "#6366f1", // Indigo
-            to: "#8b5cf6", // Violet
-          },
+          cadetBlue: "#5F9EA0", // CadetBlue
+          cadetBlueDark: "#4a7d7f", // 深色版本
+          cadetBlueLight: "#7ab5b7", // 淺色版本
+          coral: "#FF7F50", // Coral
+          coralDark: "#e66a3a", // 深色版本
+          coralLight: "#ff9d75", // 淺色版本
+          primary: "#5F9EA0", // 使用 CadetBlue 作為主色
+          primaryDark: "#4a7d7f",
+          primaryLight: "#7ab5b7",
+          secondary: "#FF7F50", // 使用 Coral 作為輔助色
+          accent: "#FF7F50",
         },
       },
     },

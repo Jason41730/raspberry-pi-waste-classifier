@@ -131,7 +131,7 @@ export default function RegisterPage() {
 
         <div className="mt-6 text-center text-sm">
           <span className="text-gray-600 dark:text-gray-400">已經有帳號？</span>{" "}
-          <Link href="/login" className="text-planova-primary hover:text-planova-primaryDark font-medium">
+          <Link href="/login" className="text-planova-cadetBlue hover:text-planova-cadetBlueDark font-medium">
             立即登入
           </Link>
         </div>
