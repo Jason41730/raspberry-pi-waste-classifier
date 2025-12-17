@@ -147,7 +147,7 @@ export default function RecordsPage() {
             <h1 className="text-3xl font-bold text-gray-900">記帳管理</h1>
             <p className="text-gray-600 mt-1">記錄您的每一筆收入和支出</p>
           </div>
-          <Button onClick={() => setIsModalOpen(true)}>
+          <Button variant="secondary" onClick={() => setIsModalOpen(true)}>
             <Plus className="w-5 h-5 mr-2" />
             新增記錄
           </Button>
@@ -183,8 +183,8 @@ export default function RecordsPage() {
                       <span
                         className={`px-2 py-1 text-xs font-medium rounded ${
                           record.type === "income"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-red-100 text-red-800"
+                            ? "bg-planova-coral/20 text-planova-coral dark:bg-planova-coral/30 dark:text-planova-coralLight"
+                            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
                         }`}
                       >
                         {record.type === "income" ? "收入" : "支出"}
@@ -202,8 +202,8 @@ export default function RecordsPage() {
                     <p
                       className={`text-lg font-semibold ${
                         record.type === "income"
-                          ? "text-green-600"
-                          : "text-red-600"
+                          ? "text-planova-coral dark:text-planova-coralLight"
+                          : "text-red-600 dark:text-red-400"
                       }`}
                     >
                       {record.type === "income" ? "+" : "-"}

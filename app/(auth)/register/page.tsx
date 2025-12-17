@@ -82,7 +82,7 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
       <Card className="w-full max-w-md">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">註冊</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">註冊</h1>
         <p className="text-gray-600 dark:text-gray-400 mb-6">建立您的 Planova 帳號</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -119,7 +119,7 @@ export default function RegisterPage() {
           />
 
           {error && (
-            <div className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
+            <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-3 rounded-lg">
               {error}
             </div>
           )}

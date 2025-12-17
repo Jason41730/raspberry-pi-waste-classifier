@@ -131,8 +131,8 @@ export default function DashboardPage() {
                   {formatCurrency(stats.totalIncome)}
                 </p>
               </div>
-              <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-full">
-                <TrendingUp className="w-6 h-6 text-green-600 dark:text-green-400" />
+              <div className="p-3 bg-planova-coral/20 dark:bg-planova-coral/30 rounded-full">
+                <TrendingUp className="w-6 h-6 text-planova-coral dark:text-planova-coralLight" />
               </div>
             </div>
           </Card>
@@ -228,7 +228,7 @@ export default function DashboardPage() {
                     </div>
                     <p
                       className={`text-lg font-semibold ${
-                        record.type === "income" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
+                        record.type === "income" ? "text-planova-coral dark:text-planova-coralLight" : "text-red-600 dark:text-red-400"
                       }`}
                     >
                       {record.type === "income" ? "+" : "-"}
