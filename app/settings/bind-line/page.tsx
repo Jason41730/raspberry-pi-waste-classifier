@@ -47,8 +47,8 @@ export default function BindLinePage() {
     <Layout>
       <div className="max-w-2xl mx-auto space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">綁定 LINE 帳號</h1>
-          <p className="text-gray-600 mt-1">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">綁定 LINE 帳號</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-1">
             綁定後，您可以在 LINE Bot 和網頁版之間同步記帳資料
           </p>
         </div>
@@ -59,8 +59,8 @@ export default function BindLinePage() {
               <div className="flex items-center space-x-3">
                 <LinkIcon className="w-6 h-6 text-gray-600" />
                 <div>
-                  <p className="font-medium text-gray-900">LINE 帳號綁定</p>
-                  <p className="text-sm text-gray-600">
+                  <p className="font-medium text-gray-900 dark:text-gray-100">LINE 帳號綁定</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
                     {hasLineBinding
                       ? '已綁定 LINE 帳號'
                       : '尚未綁定 LINE 帳號'}
@@ -106,8 +106,8 @@ export default function BindLinePage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-semibold text-gray-900 mb-2">使用說明</h2>
-          <div className="space-y-2 text-sm text-gray-600">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">使用說明</h2>
+          <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <p>
               <strong>1. 綁定流程：</strong>
               點擊「綁定 LINE 帳號」按鈕，會跳轉到 LINE 授權頁面，完成授權後自動返回。
