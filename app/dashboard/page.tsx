@@ -117,8 +117,8 @@ export default function DashboardPage() {
     <Layout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">儀表板</h1>
-          <p className="text-gray-600 mt-1">查看您的財務概況</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">儀表板</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-1">查看您的財務概況</p>
         </div>
 
         {/* Stats Cards */}
@@ -126,13 +126,13 @@ export default function DashboardPage() {
           <Card>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">總收入</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">
+                <p className="text-sm text-gray-600 dark:text-gray-400">總收入</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1">
                   {formatCurrency(stats.totalIncome)}
                 </p>
               </div>
-              <div className="p-3 bg-green-100 rounded-full">
-                <TrendingUp className="w-6 h-6 text-green-600" />
+              <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-full">
+                <TrendingUp className="w-6 h-6 text-green-600 dark:text-green-400" />
               </div>
             </div>
           </Card>
@@ -140,13 +140,13 @@ export default function DashboardPage() {
           <Card>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">總支出</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">
+                <p className="text-sm text-gray-600 dark:text-gray-400">總支出</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1">
                   {formatCurrency(stats.totalExpense)}
                 </p>
               </div>
-              <div className="p-3 bg-red-100 rounded-full">
-                <TrendingDown className="w-6 h-6 text-red-600" />
+              <div className="p-3 bg-red-100 dark:bg-red-900/30 rounded-full">
+                <TrendingDown className="w-6 h-6 text-red-600 dark:text-red-400" />
               </div>
             </div>
           </Card>
@@ -154,13 +154,13 @@ export default function DashboardPage() {
           <Card>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">餘額</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">
+                <p className="text-sm text-gray-600 dark:text-gray-400">餘額</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1">
                   {formatCurrency(stats.balance)}
                 </p>
               </div>
-              <div className="p-3 bg-blue-100 rounded-full">
-                <DollarSign className="w-6 h-6 text-blue-600" />
+              <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+                <DollarSign className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               </div>
             </div>
           </Card>
@@ -182,25 +182,25 @@ export default function DashboardPage() {
           <Card title="財務目標">
             <div className="space-y-4">
               {goals.length === 0 ? (
-                <p className="text-gray-500 text-center py-4">尚無目標</p>
+                <p className="text-gray-500 dark:text-gray-400 text-center py-4">尚無目標</p>
               ) : (
                 goals.map((goal) => {
                   const progress = (goal.currentSavedAmount / goal.targetAmount) * 100;
                   return (
                     <div key={goal.id} className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <h4 className="font-medium text-gray-900">{goal.goalName}</h4>
-                        <span className="text-sm text-gray-600">
+                        <h4 className="font-medium text-gray-900 dark:text-gray-100">{goal.goalName}</h4>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
                           {formatCurrency(goal.currentSavedAmount)} / {formatCurrency(goal.targetAmount)}
                         </span>
                       </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div className="w-full bg-gray-200 dark:bg-neutral-700 rounded-full h-2">
                         <div
-                          className="bg-blue-600 h-2 rounded-full transition-all"
+                          className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all"
                           style={{ width: `${Math.min(progress, 100)}%` }}
                         />
                       </div>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
                         進度: {progress.toFixed(1)}%
                       </p>
                     </div>
@@ -213,22 +213,22 @@ export default function DashboardPage() {
           <Card title="最新記帳記錄">
             <div className="space-y-3">
               {recentRecords.length === 0 ? (
-                <p className="text-gray-500 text-center py-4">尚無記錄</p>
+                <p className="text-gray-500 dark:text-gray-400 text-center py-4">尚無記錄</p>
               ) : (
                 recentRecords.map((record) => (
                   <div
                     key={record.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-700/50 rounded-lg"
                   >
                     <div>
-                      <p className="font-medium text-gray-900">{record.description}</p>
-                      <p className="text-sm text-gray-500">
+                      <p className="font-medium text-gray-900 dark:text-gray-100">{record.description}</p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
                         {record.category} • {formatDate(record.date)}
                       </p>
                     </div>
                     <p
                       className={`text-lg font-semibold ${
-                        record.type === "income" ? "text-green-600" : "text-red-600"
+                        record.type === "income" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
                       }`}
                     >
                       {record.type === "income" ? "+" : "-"}

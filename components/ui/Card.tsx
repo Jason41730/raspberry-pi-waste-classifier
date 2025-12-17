@@ -11,14 +11,14 @@ export default function Card({ className, children, title, action, ...props }: C
   return (
     <div
       className={cn(
-        "bg-white rounded-lg shadow-sm border border-gray-200 p-6",
+        "bg-white dark:bg-neutral-800 rounded-lg shadow-sm border border-gray-200 dark:border-neutral-700 p-6 transition-all duration-200 hover:shadow-md hover:-translate-y-1",
         className
       )}
       {...props}
     >
       {(title || action) && (
         <div className="flex items-center justify-between mb-4">
-          {title && <h3 className="text-lg font-semibold text-gray-900">{title}</h3>}
+          {title && <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h3>}
           {action && <div>{action}</div>}
         </div>
       )}

@@ -50,15 +50,14 @@ export default function Header() {
               variant="ghost"
               size="sm"
               onClick={() => setTheme(isDark ? "light" : "dark")}
+              className="p-2"
+              title={isDark ? "切換到日間模式" : "切換到深夜模式"}
             >
               {isDark ? (
-                <Sun className="w-4 h-4 mr-2" />
+                <Sun className="w-4 h-4 text-yellow-500" />
               ) : (
-                <Moon className="w-4 h-4 mr-2" />
+                <Moon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
               )}
-              <span className="hidden sm:inline">
-                {isDark ? "日間模式" : "深夜模式"}
-              </span>
             </Button>
           )}
           {session?.user && (
