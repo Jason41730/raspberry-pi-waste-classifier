@@ -50,15 +50,20 @@ export default function Header() {
   const isDark = theme === "dark";
 
   return (
-    <header className="bg-planova-cadetBlue px-6 py-4 sticky top-0 z-50 transition-colors shadow-md">
-      <div className="flex items-center justify-between">
-        {/* Planova 標誌 - 左側 */}
-        <div className="px-6 py-2">
-          <h1 className="text-3xl font-bold text-white">Planova</h1>
-        </div>
+    <header className="bg-planova-cadetBlue sticky top-0 z-50 transition-colors shadow-lg">
+      <div className="px-6 py-4">
+        <div className="flex items-center justify-between max-w-7xl mx-auto">
+          {/* Planova 標誌 - 左側 */}
+          <div className="flex items-center space-x-4">
+            <div className="flex flex-col">
+              <h1 className="text-3xl font-bold text-white leading-tight">Planova</h1>
+              <p className="text-xs text-white/80 font-normal mt-0.5">智能理財規劃</p>
+            </div>
+            <div className="h-8 w-px bg-white/30"></div>
+          </div>
 
-        {/* 右側：主題切換 + 用戶下拉選單 */}
-        <div className="flex items-center space-x-3">
+          {/* 右側：主題切換 + 用戶下拉選單 */}
+          <div className="flex items-center space-x-3">
           {mounted && (
             <Button
               variant="ghost"
@@ -112,6 +117,7 @@ export default function Header() {
               )}
             </div>
           )}
+        </div>
         </div>
       </div>
     </header>
