@@ -4,12 +4,13 @@
  * 將 NextAuth 設定抽離，供 route handlers 和 server components 使用
  */
 
-import NextAuth from 'next-auth';
+import NextAuth, { type NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import { getServerSession } from 'next-auth/next';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 
-export const authOptions = {
+export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: 'Credentials',
@@ -116,8 +117,18 @@ export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET || 'your-secret-key-change-in-production',
 };
 
-// 建立 handler
+// 建立 handler（供 route handler 使用）
 const handler = NextAuth(authOptions);
 
-export const { auth, signIn, signOut } = handler;
+// 導出供 route handlers 使用
+export { handler };
+
+// 導出 auth 函數（供 server-side 使用）
+// 在 Next.js App Router 中，應該使用 getServerSession
+export async function auth() {
+  return await getServerSession(authOptions as NextAuthOptions);
+}
+
+// 導出 signIn 和 signOut（如果需要）
+export const { signIn, signOut } = handler;
 
