@@ -15,7 +15,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import type { AccountRecord, FinancialGoal } from "@/types";
-import { Plus, Edit, Trash2, Search } from "lucide-react";
+import { Plus, Edit, Trash2, Search, Upload, Loader2 } from "lucide-react";
 
 const expenseCategories = ["飲食", "交通", "購物", "娛樂", "醫療", "教育", "其他"];
 const incomeCategories = ["薪資", "獎金", "投資", "兼職", "禮金", "其他收入"];
@@ -27,6 +27,7 @@ const recordSchema = z.object({
   description: z.string(),
   date: z.string().min(1, "請選擇日期"),
   goalId: z.string().optional(), // 可選：目標基金 ID
+  imageUrl: z.string().optional(), // 可選：圖片 URL
 });
 
 type RecordForm = z.infer<typeof recordSchema>;
@@ -39,6 +40,10 @@ export default function RecordsPage() {
   const [editingRecord, setEditingRecord] = useState<AccountRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
+  const [naturalLanguageText, setNaturalLanguageText] = useState("");
+  const [isParsing, setIsParsing] = useState(false);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   const [recordType, setRecordType] = useState<"income" | "expense">("expense");
 
@@ -97,6 +102,7 @@ export default function RecordsPage() {
           description: data.description || "",
           date: data.date,
           goalId: data.goalId,
+          imageUrl: data.imageUrl,
         });
       } else {
         await createRecord({
@@ -107,6 +113,7 @@ export default function RecordsPage() {
           date: data.date,
           source: 'web',
           goalId: data.goalId,
+          imageUrl: data.imageUrl,
         });
 
         // 如果是收入且選擇了目標，更新目標的儲蓄金額
@@ -124,6 +131,8 @@ export default function RecordsPage() {
       reset();
       setIsModalOpen(false);
       setEditingRecord(null);
+      setUploadedImageUrl(null);
+      setNaturalLanguageText("");
       await loadRecords();
     } catch (error) {
       console.error('Failed to save record:', error);
@@ -156,6 +165,84 @@ export default function RecordsPage() {
         console.error('Failed to delete record:', error);
         alert(error instanceof Error ? error.message : '刪除失敗，請稍後再試');
       }
+    }
+  };
+
+  const handleParseNaturalLanguage = async () => {
+    if (!naturalLanguageText.trim()) {
+      alert('請輸入記帳內容');
+      return;
+    }
+
+    setIsParsing(true);
+    try {
+      const response = await fetch('/api/records/parse', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text: naturalLanguageText }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || '解析失敗');
+      }
+
+      // 解析成功後，重新載入記錄（因為 expenseAgent 會自動創建記錄）
+      await loadRecords();
+      setNaturalLanguageText("");
+      alert(data.reply || '記帳成功！');
+    } catch (error) {
+      console.error('Failed to parse:', error);
+      alert(error instanceof Error ? error.message : '解析失敗，請稍後再試');
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 檢查檔案類型
+    if (!file.type.startsWith('image/')) {
+      alert('請上傳圖片檔案');
+      return;
+    }
+
+    // 檢查檔案大小（限制 10MB）
+    if (file.size > 10 * 1024 * 1024) {
+      alert('圖片大小不能超過 10MB');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || '上傳失敗');
+      }
+
+      setUploadedImageUrl(data.url);
+      // 將圖片 URL 設置到表單中（如果表單支持 imageUrl）
+      setValue('imageUrl', data.url);
+      alert('圖片上傳成功！');
+    } catch (error) {
+      console.error('Failed to upload:', error);
+      alert(error instanceof Error ? error.message : '上傳失敗，請稍後再試');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -263,6 +350,8 @@ export default function RecordsPage() {
             setIsModalOpen(false);
             setEditingRecord(null);
             setRecordType("expense");
+            setUploadedImageUrl(null);
+            setNaturalLanguageText("");
             reset({
               type: "expense",
               date: new Date().toISOString().split("T")[0],
@@ -375,29 +464,79 @@ export default function RecordsPage() {
               </div>
             )}
 
-            {/* Natural Language Input (UI only) */}
-            <div className="opacity-60">
-              <label className="block text-sm font-medium text-gray-400 dark:text-gray-500 mb-1">
-                自然語言輸入（即將推出）
+            {/* Natural Language Input */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                自然語言輸入
               </label>
-              <input
-                type="text"
-                placeholder="例如：午餐 150 咖哩飯"
-                disabled
-                className="w-full px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/50 text-gray-400 dark:text-gray-500 cursor-not-allowed"
-              />
-              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                此功能將在連接 LLM API 後啟用
+              <div className="flex space-x-2">
+                <input
+                  type="text"
+                  placeholder="例如：午餐 150 咖哩飯"
+                  value={naturalLanguageText}
+                  onChange={(e) => setNaturalLanguageText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !isParsing) {
+                      handleParseNaturalLanguage();
+                    }
+                  }}
+                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-planova-cadetBlue bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleParseNaturalLanguage}
+                  disabled={isParsing || !naturalLanguageText.trim()}
+                >
+                  {isParsing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    "解析"
+                  )}
+                </Button>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                輸入記帳內容，AI 會自動解析並記帳
               </p>
             </div>
 
-            {/* Image Upload (UI only) */}
-            <div className="opacity-60">
-              <label className="block text-sm font-medium text-gray-400 dark:text-gray-500 mb-1">
-                上傳收據（即將推出）
+            {/* Image Upload */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                上傳收據
               </label>
-              <div className="border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg p-6 text-center bg-gray-50 dark:bg-slate-800/50">
-                <p className="text-gray-400 dark:text-gray-500">圖片上傳功能將在連接 Cloudinary 後啟用</p>
+              <div className="border-2 border-dashed border-gray-300 dark:border-slate-600 rounded-lg p-6 text-center bg-gray-50 dark:bg-slate-800/50 hover:border-planova-cadetBlue dark:hover:border-planova-cadetBlue transition-colors">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={isUploading}
+                  className="hidden"
+                  id="receipt-upload"
+                />
+                <label
+                  htmlFor="receipt-upload"
+                  className="cursor-pointer flex flex-col items-center"
+                >
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="w-8 h-8 text-planova-cadetBlue animate-spin mb-2" />
+                      <p className="text-sm text-gray-600 dark:text-gray-400">上傳中...</p>
+                    </>
+                  ) : uploadedImageUrl ? (
+                    <>
+                      <Upload className="w-8 h-8 text-planova-coral mb-2" />
+                      <p className="text-sm text-planova-coral mb-1">圖片已上傳</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">點擊重新上傳</p>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-8 h-8 text-gray-400 dark:text-gray-500 mb-2" />
+                      <p className="text-sm text-gray-600 dark:text-gray-400">點擊或拖放圖片到此處上傳</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">支援 JPG、PNG、GIF（最大 10MB）</p>
+                    </>
+                  )}
+                </label>
               </div>
             </div>
 
@@ -411,6 +550,8 @@ export default function RecordsPage() {
                 onClick={() => {
                   setIsModalOpen(false);
                   setEditingRecord(null);
+                  setUploadedImageUrl(null);
+                  setNaturalLanguageText("");
                   reset();
                 }}
               >
