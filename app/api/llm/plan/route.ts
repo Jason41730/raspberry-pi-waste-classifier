@@ -1,0 +1,151 @@
+/**
+ * 財務規劃 API
+ * 
+ * POST /api/llm/plan
+ * 根據使用者的記帳記錄和財務目標，生成個人化的財務規劃建議
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { getAccountRecords } from '@/lib/accountDb';
+import { getFinancialGoals } from '@/lib/goalsDb';
+import { generateFinancialPlan } from '@/lib/planGenerator';
+import { getDb, COLLECTIONS } from '@/lib/mongodb';
+import { ObjectId } from 'mongodb';
+import type { LLMPlan } from '@/types';
+
+/**
+ * POST /api/llm/plan
+ * 生成財務規劃建議
+ */
+export async function POST(request: NextRequest) {
+  try {
+    // 檢查認證
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const userId = session.user.id;
+
+    // 計算日期範圍（最近 90 天）
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 90);
+    const startDateStr = startDate.toISOString().split('T')[0];
+    const endDateStr = endDate.toISOString().split('T')[0];
+
+    // 從 MongoDB 讀取記帳記錄（最近 90 天）
+    const records = await getAccountRecords(userId, {
+      startDate: startDateStr,
+      endDate: endDateStr,
+      limit: 1000, // 最多 1000 筆
+    });
+
+    // 從 MongoDB 讀取財務目標
+    const goals = await getFinancialGoals(userId);
+
+    // 生成財務規劃
+    const plan = await generateFinancialPlan(userId, records, goals);
+
+    // 儲存到 MongoDB
+    const db = await getDb();
+    const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
+
+    const planDoc = {
+      userId: plan.userId,
+      planSummary: plan.planSummary,
+      planDetail: plan.planDetail,
+      assumptions: plan.assumptions,
+      createdAt: plan.createdAt,
+    };
+
+    const result = await plansCollection.insertOne(planDoc);
+    plan.id = result.insertedId.toString();
+
+    return NextResponse.json(plan, { status: 201 });
+  } catch (error) {
+    console.error('Error generating financial plan:', error);
+    
+    // 處理特定錯誤
+    if (error instanceof Error) {
+      // 資料不足的錯誤
+      if (error.message.includes('記帳記錄不足') || error.message.includes('尚未設定財務目標')) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: 400 }
+        );
+      }
+      
+      // LLM 相關錯誤
+      if (error.message.includes('LLM') || error.message.includes('回傳')) {
+        return NextResponse.json(
+          { error: '生成財務規劃時發生錯誤，請稍後再試' },
+          { status: 500 }
+        );
+      }
+    }
+
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * GET /api/llm/plan
+ * 取得最新的財務規劃
+ */
+export async function GET(request: NextRequest) {
+  try {
+    // 檢查認證
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const userId = session.user.id;
+
+    // 從 MongoDB 讀取最新的規劃
+    const db = await getDb();
+    const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
+
+    const latestPlan = await plansCollection
+      .findOne(
+        { userId },
+        { sort: { createdAt: -1 } }
+      );
+
+    if (!latestPlan) {
+      return NextResponse.json(
+        { error: 'No plan found' },
+        { status: 404 }
+      );
+    }
+
+    const plan: LLMPlan = {
+      id: latestPlan._id.toString(),
+      userId: latestPlan.userId,
+      planSummary: latestPlan.planSummary,
+      planDetail: latestPlan.planDetail,
+      assumptions: latestPlan.assumptions,
+      createdAt: new Date(latestPlan.createdAt),
+    };
+
+    return NextResponse.json(plan);
+  } catch (error) {
+    console.error('Error fetching financial plan:', error);
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+

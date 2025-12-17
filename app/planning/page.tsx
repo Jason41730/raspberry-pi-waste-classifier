@@ -2,54 +2,78 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { userStorage, plansStorage, recordsStorage, goalsStorage } from "@/lib/storage";
+import { useSession } from "next-auth/react";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import type { LLMPlan } from "@/types";
-import { TrendingUp, Loader2, Lightbulb } from "lucide-react";
+import { TrendingUp, Loader2, Lightbulb, AlertCircle } from "lucide-react";
 
 export default function PlanningPage() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [plan, setPlan] = useState<LLMPlan | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     // Session 檢查由 layout.tsx 處理
-    loadLatestPlan();
-  }, [router]);
+    if (session?.user?.id) {
+      loadLatestPlan();
+    }
+  }, [router, session]);
 
-  const loadLatestPlan = () => {
-    const user = userStorage.getCurrentUser();
-    if (user) {
-      const latestPlan = plansStorage.getLatest(user.id);
-      setPlan(latestPlan);
+  const loadLatestPlan = async () => {
+    if (!session?.user?.id) return;
+
+    try {
+      const response = await fetch("/api/llm/plan");
+      if (response.ok) {
+        const data = await response.json();
+        setPlan(data);
+        setError(null);
+      } else if (response.status === 404) {
+        // 沒有規劃是正常的，不需要顯示錯誤
+        setPlan(null);
+        setError(null);
+      } else {
+        const data = await response.json();
+        setError(data.error || "載入規劃時發生錯誤");
+      }
+    } catch (err) {
+      console.error("Error loading plan:", err);
+      setError("載入規劃時發生錯誤");
     }
   };
 
   const handleGeneratePlan = async () => {
-    const user = userStorage.getCurrentUser();
-    if (!user) return;
+    if (!session?.user?.id) return;
 
     setIsLoading(true);
+    setError(null);
 
-    // Simulate API call delay
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      const response = await fetch("/api/llm/plan", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
 
-    // Check if we have records and goals
-    const records = recordsStorage.getAll(user.id);
-    const goals = goalsStorage.getAll(user.id);
-
-    if (records.length === 0 || goals.length === 0) {
-      alert("請先建立記帳記錄和財務目標，才能生成規劃建議");
+      if (response.ok) {
+        const data = await response.json();
+        setPlan(data);
+        setError(null);
+      } else {
+        const data = await response.json();
+        setError(data.error || "生成規劃時發生錯誤");
+      }
+    } catch (err) {
+      console.error("Error generating plan:", err);
+      setError("生成規劃時發生錯誤，請稍後再試");
+    } finally {
       setIsLoading(false);
-      return;
     }
-
-    // TODO: 連接真實的 LLM API 生成財務規劃
-    alert("財務規劃功能開發中，即將推出！");
-
-    setIsLoading(false);
   };
 
   return (
@@ -59,6 +83,21 @@ export default function PlanningPage() {
           <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">財務規劃</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">獲得個人化的財務建議</p>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <Card>
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <div className="flex items-start space-x-3">
+                <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+                <div>
+                  <p className="text-sm text-red-800 font-medium">錯誤</p>
+                  <p className="text-sm text-red-700 mt-1">{error}</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+        )}
 
         {/* Generate Plan Button */}
         <Card>
@@ -105,9 +144,13 @@ export default function PlanningPage() {
             {/* Detailed Plan */}
             <Card title="詳細規劃報告">
               <div className="prose max-w-none">
+<<<<<<< Updated upstream
                 <pre className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300 font-sans">
+=======
+                <div className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+>>>>>>> Stashed changes
                   {plan.planDetail}
-                </pre>
+                </div>
               </div>
             </Card>
 
@@ -135,15 +178,6 @@ export default function PlanningPage() {
               </Card>
             )}
 
-            {/* Note */}
-            <Card>
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-sm text-yellow-800">
-                  <strong>注意：</strong>此規劃報告為示範版本，使用模擬數據生成。
-                  實際版本將連接 LLM API 進行真實的財務分析。
-                </p>
-              </div>
-            </Card>
           </div>
         ) : (
           <Card>
