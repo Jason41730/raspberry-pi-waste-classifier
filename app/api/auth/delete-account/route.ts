@@ -30,7 +30,7 @@ export async function DELETE(request: NextRequest) {
     await recordsCollection.deleteMany({ userId });
 
     // 刪除財務目標
-    const goalsCollection = db.collection(COLLECTIONS.GOALS);
+    const goalsCollection = db.collection(COLLECTIONS.FINANCIAL_GOALS);
     await goalsCollection.deleteMany({ userId });
 
     // 刪除 LLM 規劃
@@ -42,7 +42,7 @@ export async function DELETE(request: NextRequest) {
     await mappingsCollection.deleteMany({ web_user_id: userId });
 
     // 刪除對話歷史（如果有的話）
-    const conversationsCollection = db.collection('conversations');
+    const conversationsCollection = db.collection(COLLECTIONS.CONVERSATIONS);
     await conversationsCollection.deleteMany({ user_id: userId });
 
     return NextResponse.json({
