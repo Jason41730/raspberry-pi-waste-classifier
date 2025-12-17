@@ -22,6 +22,7 @@ LLM 驅動的全端智能記帳與財務規劃服務
 ### Web 應用
 
 訪問部署網站，註冊帳號後即可開始使用。
+https://planova-smart-financial-planner.vercel.app/
 
 ### LINE Bot
 
