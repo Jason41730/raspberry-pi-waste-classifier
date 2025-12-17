@@ -41,9 +41,15 @@ export default function PieChart({ data }: PieChartProps) {
           outerRadius={100}
           fill="#8884d8"
           dataKey="value"
+          stroke="none"
+          paddingAngle={0}
         >
           {data.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+            <Cell 
+              key={`cell-${index}`} 
+              fill={COLORS[index % COLORS.length]}
+              stroke="none"
+            />
           ))}
         </Pie>
         <Tooltip />

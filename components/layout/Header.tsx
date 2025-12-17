@@ -70,9 +70,9 @@ export default function Header() {
               title={isDark ? "切換到日間模式" : "切換到深夜模式"}
             >
               {isDark ? (
-                <Sun className="w-4 h-4 text-white" />
+                <Sun className="w-5 h-5 text-white" />
               ) : (
-                <Moon className="w-4 h-4 text-white" />
+                <Moon className="w-5 h-5 text-white" />
               )}
             </Button>
           )}
@@ -82,12 +82,12 @@ export default function Header() {
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-white/20 transition-colors"
               >
-                <User className="w-4 h-4 text-white" />
+                <User className="w-5 h-5 text-white" />
                 <span className="text-sm font-medium text-white">
                   {session.user.name || session.user.email}
                 </span>
                 <ChevronDown className={cn(
-                  "w-4 h-4 text-white transition-transform",
+                  "w-5 h-5 text-white transition-transform",
                   isDropdownOpen && "rotate-180"
                 )} />
               </button>
