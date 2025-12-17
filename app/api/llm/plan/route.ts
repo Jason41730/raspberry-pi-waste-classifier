@@ -11,6 +11,7 @@ import { getAccountRecords } from '@/lib/accountDb';
 import { getFinancialGoals } from '@/lib/goalsDb';
 import { generateFinancialPlan } from '@/lib/planGenerator';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
+import { getRelatedUserIds } from '@/lib/userMapping';
 import { ObjectId } from 'mongodb';
 import type { LLMPlan } from '@/types';
 
@@ -31,6 +32,9 @@ export async function POST(request: NextRequest) {
 
     const userId = session.user.id;
 
+    // 取得所有相關的 user_id（支援使用者對應）
+    const relatedUserIds = await getRelatedUserIds(userId);
+
     // 計算日期範圍（最近 90 天）
     const endDate = new Date();
     const startDate = new Date();
@@ -38,18 +42,25 @@ export async function POST(request: NextRequest) {
     const startDateStr = startDate.toISOString().split('T')[0];
     const endDateStr = endDate.toISOString().split('T')[0];
 
-    // 從 MongoDB 讀取記帳記錄（最近 90 天）
-    const records = await getAccountRecords(userId, {
-      startDate: startDateStr,
-      endDate: endDateStr,
-      limit: 1000, // 最多 1000 筆
-    });
+    // 從 MongoDB 讀取記帳記錄（最近 90 天，包含所有相關 user_id）
+    const allRecords: any[] = [];
+    for (const uid of relatedUserIds) {
+      const records = await getAccountRecords(uid, {
+        startDate: startDateStr,
+        endDate: endDateStr,
+        limit: 1000, // 最多 1000 筆
+      });
+      allRecords.push(...records);
+    }
 
-    // 從 MongoDB 讀取財務目標
+    // 排序（由新到舊）
+    allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+
+    // 從 MongoDB 讀取財務目標（使用主要 user_id）
     const goals = await getFinancialGoals(userId);
 
     // 生成財務規劃
-    const plan = await generateFinancialPlan(userId, records, goals);
+    const plan = await generateFinancialPlan(userId, allRecords, goals);
 
     // 儲存到 MongoDB
     const db = await getDb();

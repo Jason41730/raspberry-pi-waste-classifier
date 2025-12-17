@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Layout from '@/components/layout/Layout';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
-import { Users, DollarSign, TrendingUp, FileText, RefreshCw, Copy } from 'lucide-react';
+import { Users, DollarSign, TrendingUp, FileText, RefreshCw, Copy, TestTube, AlertCircle } from 'lucide-react';
 
 interface Stats {
   totalUsers: number;
@@ -23,6 +23,8 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generateResult, setGenerateResult] = useState<string | null>(null);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -76,6 +78,40 @@ export default function AdminPage() {
       setError('載入統計資料時發生錯誤');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const generateTestData = async (count: number = 15) => {
+    try {
+      setGenerating(true);
+      setGenerateResult(null);
+      
+      const response = await fetch('/api/admin/generate-test-data', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ count }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        setGenerateResult(`錯誤：${data.error || '生成失敗'}`);
+        return;
+      }
+
+      const data = await response.json();
+      setGenerateResult(`✅ ${data.message}`);
+      
+      // 重新載入統計資料
+      setTimeout(() => {
+        fetchStats();
+      }, 500);
+    } catch (error) {
+      console.error('Error generating test data:', error);
+      setGenerateResult('❌ 生成測試資料時發生錯誤');
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -215,6 +251,90 @@ export default function AdminPage() {
                 ${(stats.totalIncome - stats.totalExpense).toLocaleString()}
               </span>
             </div>
+          </div>
+        </Card>
+
+        {/* 測試工具 */}
+        <Card>
+          <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+            <TestTube className="w-5 h-5 mr-2 text-blue-600" />
+            測試工具
+          </h2>
+          <div className="space-y-4">
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+              <div className="flex items-start space-x-2">
+                <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                <div className="text-sm text-yellow-800">
+                  <p className="font-medium mb-1">注意：此功能會為當前使用者生成測試資料</p>
+                  <p>生成的資料包含：支出記錄（飲食、交通、購物等）和收入記錄（薪資、獎金等）</p>
+                  <p className="mt-1">資料會分散在最近 30 天內，方便測試記帳管理功能</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Button
+                onClick={() => generateTestData(15)}
+                disabled={generating}
+                variant="secondary"
+              >
+                {generating ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    生成中...
+                  </>
+                ) : (
+                  <>
+                    <TestTube className="w-4 h-4 mr-2" />
+                    生成 15 筆測試記錄
+                  </>
+                )}
+              </Button>
+              <Button
+                onClick={() => generateTestData(30)}
+                disabled={generating}
+                variant="secondary"
+              >
+                {generating ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    生成中...
+                  </>
+                ) : (
+                  <>
+                    <TestTube className="w-4 h-4 mr-2" />
+                    生成 30 筆測試記錄
+                  </>
+                )}
+              </Button>
+              <Button
+                onClick={() => generateTestData(50)}
+                disabled={generating}
+                variant="secondary"
+              >
+                {generating ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    生成中...
+                  </>
+                ) : (
+                  <>
+                    <TestTube className="w-4 h-4 mr-2" />
+                    生成 50 筆測試記錄
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {generateResult && (
+              <div className={`p-3 rounded-lg ${
+                generateResult.startsWith('✅') 
+                  ? 'bg-green-50 text-green-800 border border-green-200' 
+                  : 'bg-red-50 text-red-800 border border-red-200'
+              }`}>
+                <p className="text-sm font-medium">{generateResult}</p>
+              </div>
+            )}
           </div>
         </Card>
 
