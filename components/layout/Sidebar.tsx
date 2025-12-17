@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Receipt, Target, TrendingUp } from "lucide-react";
+import { LayoutDashboard, Receipt, Target, TrendingUp, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navigation = [
@@ -10,6 +10,7 @@ const navigation = [
   { name: "記帳", href: "/records", icon: Receipt },
   { name: "目標", href: "/goals", icon: Target },
   { name: "財務規劃", href: "/planning", icon: TrendingUp },
+  { name: "設定", href: "/settings", icon: Settings },
 ];
 
 export default function Sidebar() {
