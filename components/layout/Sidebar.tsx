@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Receipt, Target, TrendingUp, Settings } from "lucide-react";
+import { LayoutDashboard, Receipt, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navigation = [
@@ -10,7 +10,6 @@ const navigation = [
   { name: "記帳", href: "/records", icon: Receipt },
   { name: "目標", href: "/goals", icon: Target },
   { name: "財務規劃", href: "/planning", icon: TrendingUp },
-  { name: "設定", href: "/settings", icon: Settings },
 ];
 
 export default function Sidebar() {
@@ -18,13 +17,7 @@ export default function Sidebar() {
 
   return (
     <aside className="w-64 bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 min-h-screen transition-colors">
-      <div className="p-6 bg-planova-gradient">
-        <h1 className="text-2xl font-bold text-white">Planova</h1>
-        <p className="text-sm text-indigo-100 mt-1">
-          智能理財規劃
-        </p>
-      </div>
-      <nav className="px-4 space-y-1 mt-4">
+      <nav className="px-4 space-y-1 pt-6">
         {navigation.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
