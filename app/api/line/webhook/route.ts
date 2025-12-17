@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
         try {
           console.log('New user followed:', userId);
           
-          const welcomeMessage = `👋 歡迎加入智選理財家！
+          const welcomeMessage = `👋 歡迎加入 Planova！
 
 我是您的智能記帳助理，可以幫您：
 📝 快速記帳（例如：「午餐 150 元」）

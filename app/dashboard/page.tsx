@@ -159,8 +159,8 @@ export default function DashboardPage() {
                   {formatCurrency(stats.balance)}
                 </p>
               </div>
-              <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-                <DollarSign className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              <div className="p-3 bg-planova-gradient rounded-full">
+                <DollarSign className="w-6 h-6 text-white" />
               </div>
             </div>
           </Card>
@@ -194,9 +194,9 @@ export default function DashboardPage() {
                           {formatCurrency(goal.currentSavedAmount)} / {formatCurrency(goal.targetAmount)}
                         </span>
                       </div>
-                      <div className="w-full bg-gray-200 dark:bg-neutral-700 rounded-full h-2">
+                      <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2">
                         <div
-                          className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all"
+                          className="bg-planova-gradient h-2 rounded-full transition-all"
                           style={{ width: `${Math.min(progress, 100)}%` }}
                         />
                       </div>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
                 recentRecords.map((record) => (
                   <div
                     key={record.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-700/50 rounded-lg"
+                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-700/50 rounded-lg"
                   >
                     <div>
                       <p className="font-medium text-gray-900 dark:text-gray-100">{record.description}</p>

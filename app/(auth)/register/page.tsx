@@ -80,10 +80,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
       <Card className="w-full max-w-md">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">註冊</h1>
-        <p className="text-gray-600 mb-6">建立您的智選理財家帳號</p>
+        <p className="text-gray-600 dark:text-gray-400 mb-6">建立您的 Planova 帳號</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
@@ -130,8 +130,8 @@ export default function RegisterPage() {
         </form>
 
         <div className="mt-6 text-center text-sm">
-          <span className="text-gray-600">已經有帳號？</span>{" "}
-          <Link href="/login" className="text-blue-600 hover:text-blue-700 font-medium">
+          <span className="text-gray-600 dark:text-gray-400">已經有帳號？</span>{" "}
+          <Link href="/login" className="text-planova-primary hover:text-planova-primaryDark font-medium">
             立即登入
           </Link>
         </div>

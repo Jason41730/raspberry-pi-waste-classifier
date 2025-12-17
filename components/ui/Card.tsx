@@ -11,7 +11,7 @@ export default function Card({ className, children, title, action, ...props }: C
   return (
     <div
       className={cn(
-        "bg-white dark:bg-neutral-800 rounded-lg shadow-sm border border-gray-200 dark:border-neutral-700 p-6 transition-all duration-200 hover:shadow-md hover:-translate-y-1",
+        "bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 p-6 transition-all duration-200 hover:shadow-lg hover:-translate-y-1 hover:border-planova-primary/20",
         className
       )}
       {...props}

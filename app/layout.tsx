@@ -4,7 +4,7 @@ import SessionProvider from "@/components/providers/SessionProvider";
 import ThemeProvider from "@/components/providers/ThemeProvider";
 
 export const metadata: Metadata = {
-  title: "智選理財家 - Smart Finance Planner",
+  title: "Planova - 智能理財規劃",
   description: "LLM 驅動的全端智能記帳與財務規劃服務",
 };
 

@@ -30,7 +30,7 @@ export default function Header() {
   const isDark = theme === "dark";
 
   return (
-    <header className="bg-white dark:bg-neutral-900 border-b border-gray-200 dark:border-neutral-800 px-6 py-4 sticky top-0 z-50 transition-colors">
+    <header className="bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 px-6 py-4 sticky top-0 z-50 transition-colors shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
           {isLoading ? (

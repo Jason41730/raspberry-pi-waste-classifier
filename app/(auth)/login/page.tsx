@@ -52,10 +52,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
       <Card className="w-full max-w-md">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">登入</h1>
-        <p className="text-gray-600 mb-6">歡迎回到智選理財家</p>
+        <p className="text-gray-600 dark:text-gray-400 mb-6">歡迎回到 Planova</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
@@ -99,8 +99,8 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-6 text-center text-sm">
-          <span className="text-gray-600">還沒有帳號？</span>{" "}
-          <Link href="/register" className="text-blue-600 hover:text-blue-700 font-medium">
+          <span className="text-gray-600 dark:text-gray-400">還沒有帳號？</span>{" "}
+          <Link href="/register" className="text-planova-primary hover:text-planova-primaryDark font-medium">
             立即註冊
           </Link>
         </div>
