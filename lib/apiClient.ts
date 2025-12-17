@@ -39,6 +39,7 @@ function transformRecord(record: any): AccountRecord {
     imageUrl: record.imageUrl,
     date: new Date(record.date || record.ts), // 轉換為 Date
     createdAt: new Date(record.createdAt),
+    goalId: record.goalId,
   };
 }
 
@@ -80,6 +81,7 @@ export async function createRecord(record: {
   date: string; // YYYY-MM-DD
   source?: 'web' | 'line' | 'ocr';
   imageUrl?: string;
+  goalId?: string;
 }): Promise<AccountRecord> {
   const url = buildApiUrl('/records');
   const response = await fetch(url, {
@@ -112,6 +114,7 @@ export async function updateRecord(
     description: string;
     date: string;
     imageUrl: string;
+    goalId: string;
   }>
 ): Promise<AccountRecord> {
   const url = buildApiUrl(`/records/${id}`);

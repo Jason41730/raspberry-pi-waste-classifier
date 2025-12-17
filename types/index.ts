@@ -16,6 +16,7 @@ export interface AccountRecord {
   imageUrl?: string;
   date: Date;
   createdAt: Date;
+  goalId?: string; // 可選：如果收入存入目標基金
 }
 
 export interface FinancialGoal {

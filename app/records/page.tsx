@@ -7,13 +7,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
 import { fetchRecords, createRecord, updateRecord, deleteRecord } from "@/lib/apiClient";
+import { goalsStorage } from "@/lib/storage";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
-import type { AccountRecord } from "@/types";
+import type { AccountRecord, FinancialGoal } from "@/types";
 import { Plus, Edit, Trash2, Search } from "lucide-react";
 
 const expenseCategories = ["飲食", "交通", "購物", "娛樂", "醫療", "教育", "其他"];
@@ -25,16 +26,19 @@ const recordSchema = z.object({
   category: z.string().min(1, "請選擇類別"),
   description: z.string(),
   date: z.string().min(1, "請選擇日期"),
+  goalId: z.string().optional(), // 可選：目標基金 ID
 });
 
 type RecordForm = z.infer<typeof recordSchema>;
 
 export default function RecordsPage() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AccountRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [goals, setGoals] = useState<FinancialGoal[]>([]);
 
   const [recordType, setRecordType] = useState<"income" | "expense">("expense");
 
@@ -59,8 +63,16 @@ export default function RecordsPage() {
   useEffect(() => {
     // Session 檢查由 layout.tsx 處理
     loadRecords();
+    loadGoals();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  const loadGoals = () => {
+    if (session?.user?.id) {
+      const userGoals = goalsStorage.getAll(session.user.id);
+      setGoals(userGoals);
+    }
+  };
 
   const loadRecords = async () => {
     try {
@@ -84,6 +96,7 @@ export default function RecordsPage() {
           category: data.category,
           description: data.description || "",
           date: data.date,
+          goalId: data.goalId,
         });
       } else {
         await createRecord({
@@ -93,7 +106,19 @@ export default function RecordsPage() {
           description: data.description || "",
           date: data.date,
           source: 'web',
+          goalId: data.goalId,
         });
+
+        // 如果是收入且選擇了目標，更新目標的儲蓄金額
+        if (data.type === "income" && data.goalId) {
+          const goal = goals.find((g) => g.id === data.goalId);
+          if (goal) {
+            goalsStorage.update(goal.id, {
+              currentSavedAmount: goal.currentSavedAmount + data.amount,
+            });
+            loadGoals();
+          }
+        }
       }
 
       reset();
@@ -117,6 +142,7 @@ export default function RecordsPage() {
       category: record.category,
       description: record.description || "",
       date: new Date(record.date).toISOString().split("T")[0],
+      goalId: record.goalId || "",
     });
     setIsModalOpen(true);
   };
@@ -329,29 +355,49 @@ export default function RecordsPage() {
               {...register("date")}
             />
 
+            {/* 目標基金選擇（僅收入時顯示） */}
+            {currentType === "income" && goals.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  存入目標基金（選填）
+                </label>
+                <select
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-planova-cadetBlue bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100"
+                  {...register("goalId")}
+                >
+                  <option value="">不存入目標基金</option>
+                  {goals.map((goal) => (
+                    <option key={goal.id} value={goal.id}>
+                      {goal.goalName}（目標：{formatCurrency(goal.targetAmount)}）
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Natural Language Input (UI only) */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+            <div className="opacity-60">
+              <label className="block text-sm font-medium text-gray-400 dark:text-gray-500 mb-1">
                 自然語言輸入（即將推出）
               </label>
               <input
                 type="text"
                 placeholder="例如：午餐 150 咖哩飯"
                 disabled
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
+                className="w-full px-4 py-2 border border-gray-200 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/50 text-gray-400 dark:text-gray-500 cursor-not-allowed"
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
                 此功能將在連接 LLM API 後啟用
               </p>
             </div>
 
             {/* Image Upload (UI only) */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+            <div className="opacity-60">
+              <label className="block text-sm font-medium text-gray-400 dark:text-gray-500 mb-1">
                 上傳收據（即將推出）
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                <p className="text-gray-500">圖片上傳功能將在連接 Cloudinary 後啟用</p>
+              <div className="border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg p-6 text-center bg-gray-50 dark:bg-slate-800/50">
+                <p className="text-gray-400 dark:text-gray-500">圖片上傳功能將在連接 Cloudinary 後啟用</p>
               </div>
             </div>
 
