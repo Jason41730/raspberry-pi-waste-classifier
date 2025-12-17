@@ -21,7 +21,7 @@ export default function RecordsLayout({
   if (status === 'loading') {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <p className="text-gray-600">載入中...</p>
+        <p className="text-gray-600 dark:text-gray-400">載入中...</p>
       </div>
     );
   }

@@ -257,8 +257,8 @@ export default function RecordsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">記帳管理</h1>
-            <p className="text-gray-600 mt-1">記錄您的每一筆收入和支出</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">記帳管理</h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-1">記錄您的每一筆收入和支出</p>
           </div>
           <Button variant="secondary" onClick={() => setIsModalOpen(true)}>
             <Plus className="w-5 h-5 mr-2" />
@@ -269,13 +269,13 @@ export default function RecordsPage() {
         {/* Search */}
         <Card>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-5 h-5" />
             <input
               type="text"
               placeholder="搜尋記錄..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-planova-cadetBlue bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
             />
           </div>
         </Card>
@@ -284,12 +284,12 @@ export default function RecordsPage() {
         <Card>
           <div className="space-y-3">
             {filteredRecords.length === 0 ? (
-              <p className="text-gray-500 text-center py-8">尚無記帳記錄</p>
+              <p className="text-gray-500 dark:text-gray-400 text-center py-8">尚無記帳記錄</p>
             ) : (
               filteredRecords.map((record) => (
                 <div
                   key={record.id}
-                  className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                  className="flex items-center justify-between p-4 bg-gray-50 dark:bg-slate-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
                 >
                   <div className="flex-1">
                     <div className="flex items-center space-x-3">
@@ -302,12 +302,12 @@ export default function RecordsPage() {
                       >
                         {record.type === "income" ? "收入" : "支出"}
                       </span>
-                      <p className="font-medium text-gray-900">{record.description}</p>
-                      <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">
+                      <p className="font-medium text-gray-900 dark:text-gray-100">{record.description}</p>
+                      <span className="px-2 py-1 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded">
                         {record.category}
                       </span>
                     </div>
-                    <p className="text-sm text-gray-500 mt-1">
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                       {formatDate(record.date)}
                     </p>
                   </div>
@@ -361,7 +361,7 @@ export default function RecordsPage() {
         >
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 類型
               </label>
               <div className="flex space-x-4">
@@ -408,11 +408,11 @@ export default function RecordsPage() {
             />
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 類別
               </label>
               <select
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-planova-cadetBlue bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100"
                 {...register("category")}
               >
                 <option value="">請選擇類別</option>

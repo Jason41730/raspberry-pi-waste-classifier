@@ -102,8 +102,8 @@ export default function GoalsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">財務目標</h1>
-            <p className="text-gray-600 mt-1">設定並追蹤您的財務目標</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">財務目標</h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-1">設定並追蹤您的財務目標</p>
           </div>
           <Button variant="secondary" onClick={() => setIsModalOpen(true)}>
             <Plus className="w-5 h-5 mr-2" />
@@ -116,7 +116,7 @@ export default function GoalsPage() {
           <Card>
             <div className="text-center py-12">
               <Target className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500 text-lg mb-2">尚無財務目標</p>
+              <p className="text-gray-500 dark:text-gray-400 text-lg mb-2">尚無財務目標</p>
               <p className="text-gray-400 text-sm mb-4">
                 開始設定您的第一個財務目標吧！
               </p>
@@ -137,10 +137,10 @@ export default function GoalsPage() {
                   <div className="space-y-4">
                     <div className="flex items-start justify-between">
                       <div>
-                        <h3 className="text-xl font-semibold text-gray-900">
+                        <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
                           {goal.goalName}
                         </h3>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                           目標日期: {formatDate(goal.targetDate)}
                         </p>
                       </div>
@@ -164,31 +164,31 @@ export default function GoalsPage() {
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">進度</span>
-                        <span className="font-medium text-gray-900">
+                        <span className="text-gray-600 dark:text-gray-400">進度</span>
+                        <span className="font-medium text-gray-900 dark:text-gray-100">
                           {progress.toFixed(1)}%
                         </span>
                       </div>
-                      <div className="w-full bg-gray-200 rounded-full h-3">
+                      <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-3">
                         <div
                           className="bg-blue-600 h-3 rounded-full transition-all"
                           style={{ width: `${Math.min(progress, 100)}%` }}
                         />
                       </div>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">
+                        <span className="text-gray-600 dark:text-gray-400">
                           {formatCurrency(goal.currentSavedAmount)} /{" "}
                           {formatCurrency(goal.targetAmount)}
                         </span>
-                        <span className="text-gray-500">
+                        <span className="text-gray-500 dark:text-gray-400">
                           還需 {formatCurrency(goal.targetAmount - goal.currentSavedAmount)}
                         </span>
                       </div>
                     </div>
 
                     {daysRemaining > 0 && (
-                      <div className="pt-2 border-t border-gray-200">
-                        <p className="text-sm text-gray-600">
+                      <div className="pt-2 border-t border-gray-200 dark:border-slate-700">
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
                           距離目標日期還有 <span className="font-medium">{daysRemaining}</span> 天
                         </p>
                       </div>

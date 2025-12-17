@@ -47,14 +47,14 @@ export default function Modal({
     >
       <div
         className={cn(
-          "bg-white rounded-lg shadow-xl w-full mx-4 max-h-[90vh] overflow-y-auto",
+          "bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full mx-4 max-h-[90vh] overflow-y-auto",
           sizes[size]
         )}
         onClick={(e) => e.stopPropagation()}
       >
         {(title || true) && (
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
-            {title && <h2 className="text-xl font-semibold text-gray-900">{title}</h2>}
+          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+            {title && <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{title}</h2>}
             <Button
               variant="ghost"
               size="sm"

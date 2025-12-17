@@ -37,7 +37,7 @@ export default function BindLinePage() {
     return (
       <Layout>
         <div className="flex items-center justify-center min-h-screen">
-          <p className="text-gray-600">載入中...</p>
+          <p className="text-gray-600 dark:text-gray-400">載入中...</p>
         </div>
       </Layout>
     );
@@ -57,7 +57,7 @@ export default function BindLinePage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
               <div className="flex items-center space-x-3">
-                <LinkIcon className="w-6 h-6 text-gray-600" />
+                <LinkIcon className="w-6 h-6 text-gray-600 dark:text-gray-400" />
                 <div>
                   <p className="font-medium text-gray-900 dark:text-gray-100">LINE 帳號綁定</p>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
