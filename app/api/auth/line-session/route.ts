@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { signIn } from '@/app/api/auth/[...nextauth]/route';
+import { signIn } from '@/lib/auth';
 
 /**
  * 為 LINE Login 使用者建立 NextAuth session

@@ -27,6 +27,7 @@ https://planova-smart-financial-planner.vercel.app/
 ### LINE Bot
 
 搜尋 LINE ID `@129sanuz`，加入好友後即可開始記帳。
+https://line.me/R/ti/p/@129sanuz
 
 ## 功能特性
 

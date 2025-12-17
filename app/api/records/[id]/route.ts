@@ -13,7 +13,7 @@ import {
   deleteAccountRecord,
   type AccountRecord,
 } from '@/lib/accountDb';
-import { auth } from '@/app/api/auth/[...nextauth]/route';
+import { auth } from '@/lib/auth';
 
 /**
  * 取得當前使用者 ID（從 NextAuth session）

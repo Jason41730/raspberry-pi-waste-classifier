@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
 import { exchangeCodeForToken, getUserProfile } from '@/lib/lineLogin';
 import { upsertUserMapping, getWebUserIdByLineUserId } from '@/lib/userMapping';
-import { auth } from '@/app/api/auth/[...nextauth]/route';
+import { auth } from '@/lib/auth';
 import { encode } from 'next-auth/jwt';
 
 /**
