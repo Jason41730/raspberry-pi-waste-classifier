@@ -44,6 +44,44 @@ export async function POST(request: NextRequest) {
 
     // 處理每個事件
     for (const event of events) {
+      // 處理加好友事件（歡迎訊息）
+      if (event.type === 'follow') {
+        const userId = event.source.userId;
+        
+        if (!userId) {
+          console.error('Missing user ID in follow event');
+          continue;
+        }
+
+        try {
+          console.log('New user followed:', userId);
+          
+          const welcomeMessage = `👋 歡迎加入智選理財家！
+
+我是您的智能記帳助理，可以幫您：
+📝 快速記帳（例如：「午餐 150 元」）
+📊 查詢收支記錄
+🎯 設定財務目標
+💡 獲得理財建議
+
+試試看直接告訴我您的支出或收入吧！
+
+例如：
+• 「午餐 150 元」
+• 「今天買了咖啡 80 元」
+• 「收入 5000 元」`;
+
+          await client.replyMessage(event.replyToken, {
+            type: 'text',
+            text: welcomeMessage,
+          });
+        } catch (error) {
+          console.error('Error sending welcome message:', error);
+        }
+        continue;
+      }
+
+      // 處理文字訊息
       if (event.type === 'message' && event.message.type === 'text') {
         const userId = event.source.userId;
         const userText = event.message.text;
