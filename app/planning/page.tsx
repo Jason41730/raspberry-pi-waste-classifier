@@ -144,11 +144,7 @@ export default function PlanningPage() {
             {/* Detailed Plan */}
             <Card title="詳細規劃報告">
               <div className="prose max-w-none">
-<<<<<<< Updated upstream
-                <pre className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300 font-sans">
-=======
-                <div className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
->>>>>>> Stashed changes
+                <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
                   {plan.planDetail}
                 </div>
               </div>
