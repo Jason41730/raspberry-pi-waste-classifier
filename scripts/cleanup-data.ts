@@ -144,7 +144,7 @@ async function dedupeRecords(dryRun: boolean): Promise<void> {
 
   for (const dup of duplicates) {
     // 保留最早的一筆，刪除其他的
-    const ids = dup.ids as ObjectId[];
+    const ids = dup.ids as InstanceType<typeof ObjectId>[];
     const toDelete = ids.slice(1); // 保留第一筆
 
     if (!dryRun) {
@@ -249,11 +249,11 @@ async function validateData(): Promise<void> {
 
   console.log(`   📊 總記錄數：${total}`);
   console.log(`   📊 按類型分類：`);
-  byType.forEach((item) => {
+  byType.forEach((item: any) => {
     console.log(`      - ${item._id || '(null)'}: ${item.count} 筆`);
   });
   console.log(`   📊 按來源分類：`);
-  bySource.forEach((item) => {
+  bySource.forEach((item: any) => {
     console.log(`      - ${item._id || '(null)'}: ${item.count} 筆`);
   });
 
