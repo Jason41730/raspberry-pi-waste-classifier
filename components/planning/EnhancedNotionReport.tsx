@@ -115,6 +115,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['summary', 'charts']));
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [isLoadingCharts, setIsLoadingCharts] = useState(true);
+  const [expandedDetailSections, setExpandedDetailSections] = useState<Set<string>>(new Set());
 
   // 載入記帳記錄用於圖表
   useEffect(() => {
@@ -144,6 +145,76 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       newExpanded.add(section);
     }
     setExpandedSections(newExpanded);
+  };
+
+  const toggleDetailSection = (section: string) => {
+    const newExpanded = new Set(expandedDetailSections);
+    if (newExpanded.has(section)) {
+      newExpanded.delete(section);
+    } else {
+      newExpanded.add(section);
+    }
+    setExpandedDetailSections(newExpanded);
+  };
+
+  // 解析詳細報告，按 H2 標題分區塊
+  const parseDetailReport = (text: string): Array<{ title: string; content: string; index: number }> => {
+    const lines = text.split('\n');
+    const sections: Array<{ title: string; content: string; index: number }> = [];
+    type SectionBuilder = { title: string; content: string[] };
+    let currentSection: SectionBuilder | null = null;
+
+    lines.forEach((line, index) => {
+      const trimmedLine = line.trim();
+      
+      // H2 標題（##）
+      if (trimmedLine.startsWith('## ')) {
+        // 保存前一個區塊
+        if (currentSection) {
+          const section: { title: string; content: string; index: number } = {
+            title: (currentSection as SectionBuilder).title,
+            content: (currentSection as SectionBuilder).content.join('\n'),
+            index: sections.length,
+          };
+          sections.push(section);
+        }
+        // 開始新區塊
+        currentSection = {
+          title: trimmedLine.replace('## ', ''),
+          content: [],
+        };
+      } else if (currentSection) {
+        // 添加到當前區塊
+        currentSection.content.push(line);
+      } else {
+        // 如果還沒有區塊，創建第一個區塊
+        currentSection = {
+          title: '詳細分析',
+          content: [line],
+        };
+      }
+    });
+
+    // 保存最後一個區塊
+    if (currentSection) {
+      const section: { title: string; content: string; index: number } = {
+        title: (currentSection as SectionBuilder).title,
+        content: (currentSection as SectionBuilder).content.join('\n'),
+        index: sections.length,
+      };
+      sections.push(section);
+    }
+
+    // 如果沒有找到 H2 標題，將整個內容作為一個區塊
+    if (sections.length === 0) {
+      sections.push({
+        title: '詳細分析',
+        content: text,
+        index: 0,
+      });
+    }
+
+    return sections;
   };
 
   // 準備圖表數據
@@ -620,25 +691,106 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       {/* Notion Divider */}
       {safePlan.assumptions.predictionData && safePlan.assumptions.predictionData.length > 0 && <NotionDivider />}
 
-      {/* 詳細報告 - 卡片化設計 */}
-      <div className="space-y-5">
-        <div className="flex items-center space-x-3 pb-2 border-b border-gray-200 dark:border-slate-700">
-          <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+      {/* 詳細報告 - 動態分區塊設計 */}
+      <div className="space-y-6">
+        <div className="flex items-center space-x-3 pb-3 border-b-2 border-gray-200 dark:border-slate-700">
+          <div className="p-2 bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-lg shadow-sm">
             <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 bg-gradient-to-r from-gray-900 to-indigo-700 dark:from-gray-100 dark:to-indigo-400 bg-clip-text text-transparent">
             詳細規劃報告
           </h2>
         </div>
         
-        {/* 將詳細報告內容流暢呈現 - 減少卡片感 */}
-        <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-8 shadow-sm">
-          <div className="prose prose-slate dark:prose-invert max-w-none">
-            <div className="text-gray-700 dark:text-gray-300 leading-relaxed">
-              {parseMarkdown(safePlan.planDetail)}
+        {/* 按 H2 標題分區塊，每個區塊可展開/收合 */}
+        {(() => {
+          const sections = parseDetailReport(safePlan.planDetail);
+          const sectionColors = [
+            { bg: 'from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20', border: 'border-blue-200 dark:border-blue-800', icon: 'text-blue-600 dark:text-blue-400', accent: 'bg-blue-100 dark:bg-blue-900/40' },
+            { bg: 'from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20', border: 'border-purple-200 dark:border-purple-800', icon: 'text-purple-600 dark:text-purple-400', accent: 'bg-purple-100 dark:bg-purple-900/40' },
+            { bg: 'from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20', border: 'border-emerald-200 dark:border-emerald-800', icon: 'text-emerald-600 dark:text-emerald-400', accent: 'bg-emerald-100 dark:bg-emerald-900/40' },
+            { bg: 'from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20', border: 'border-amber-200 dark:border-amber-800', icon: 'text-amber-600 dark:text-amber-400', accent: 'bg-amber-100 dark:bg-amber-900/40' },
+            { bg: 'from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20', border: 'border-indigo-200 dark:border-indigo-800', icon: 'text-indigo-600 dark:text-indigo-400', accent: 'bg-indigo-100 dark:bg-indigo-900/40' },
+          ];
+
+          return (
+            <div className="space-y-4">
+              {sections.map((section: { title: string; content: string; index: number }, idx: number) => {
+                const sectionId = `detail-section-${idx}`;
+                const isExpanded = expandedDetailSections.has(sectionId);
+                const colorScheme = sectionColors[idx % sectionColors.length];
+                const isEven = idx % 2 === 0;
+
+                return (
+                  <div
+                    key={sectionId}
+                    className={`group relative overflow-hidden rounded-xl border-2 ${colorScheme.border} bg-gradient-to-br ${colorScheme.bg} transition-all duration-300 hover:shadow-lg ${
+                      isExpanded ? 'shadow-md' : 'shadow-sm'
+                    }`}
+                    style={{
+                      animation: `fadeInUp 0.5s ease-out ${idx * 0.1}s both`,
+                    }}
+                  >
+                    {/* 標題列 - 可點擊展開/收合 */}
+                    <button
+                      onClick={() => toggleDetailSection(sectionId)}
+                      className={`w-full flex items-center justify-between p-5 transition-all duration-200 ${
+                        isExpanded 
+                          ? 'bg-white/40 dark:bg-slate-800/40' 
+                          : 'hover:bg-white/30 dark:hover:bg-slate-800/30'
+                      }`}
+                    >
+                      <div className="flex items-center space-x-4 flex-1 text-left">
+                        <div className={`p-2.5 ${colorScheme.accent} rounded-lg shadow-sm transition-transform ${isExpanded ? 'rotate-12' : ''}`}>
+                          <Sparkles className={`w-5 h-5 ${colorScheme.icon}`} />
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center space-x-2">
+                            <span>{section.title}</span>
+                            {!isExpanded && (
+                              <span className="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">
+                                （點擊展開）
+                              </span>
+                            )}
+                          </h3>
+                          {!isExpanded && (
+                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">
+                              {section.content.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).slice(0, 2).join(' ').substring(0, 80)}...
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="ml-4 flex-shrink-0">
+                        {isExpanded ? (
+                          <ChevronDown className={`w-5 h-5 ${colorScheme.icon} transition-transform duration-200`} />
+                        ) : (
+                          <ChevronRight className={`w-5 h-5 ${colorScheme.icon} transition-transform duration-200`} />
+                        )}
+                      </div>
+                    </button>
+
+                    {/* 內容區 - 可展開/收合 */}
+                    {isExpanded && (
+                      <div 
+                        className={`px-5 pb-6 animate-in slide-in-from-top-2 duration-300 ${
+                          isEven ? 'pr-8' : 'pl-8'
+                        }`}
+                      >
+                        <div className="mt-4 pt-4 border-t border-white/40 dark:border-slate-700/40">
+                          <div className="prose prose-slate dark:prose-invert max-w-none">
+                            <div className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                              {parseMarkdown(section.content)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       {/* Notion Divider */}
