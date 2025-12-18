@@ -126,22 +126,36 @@ export async function addFinancialGoal(
     userId: mongoDoc.userId,
     goalName: mongoDoc.goalName,
     userIdType: typeof mongoDoc.userId,
+    fullDoc: JSON.stringify(mongoDoc),
   });
 
-  const result = await collection.insertOne(mongoDoc);
-  console.log('[addFinancialGoal] Insert result:', {
-    insertedId: result.insertedId?.toString(),
-    acknowledged: result.acknowledged,
-  });
-  
-  const savedGoal = fromMongoDB({ ...newGoal, _id: result.insertedId });
-  console.log('[addFinancialGoal] Saved goal:', {
-    id: savedGoal.id,
-    userId: savedGoal.userId,
-    goalName: savedGoal.goalName,
-  });
-  
-  return savedGoal;
+  try {
+    const result = await collection.insertOne(mongoDoc);
+    console.log('[addFinancialGoal] Insert result:', {
+      insertedId: result.insertedId?.toString(),
+      acknowledged: result.acknowledged,
+    });
+    
+    // 驗證目標是否真的保存了
+    const verifyGoal = await collection.findOne({ _id: result.insertedId });
+    console.log('[addFinancialGoal] Verification query result:', {
+      found: !!verifyGoal,
+      userId: verifyGoal?.userId,
+      goalName: verifyGoal?.goalName,
+    });
+    
+    const savedGoal = fromMongoDB({ ...newGoal, _id: result.insertedId });
+    console.log('[addFinancialGoal] Saved goal:', {
+      id: savedGoal.id,
+      userId: savedGoal.userId,
+      goalName: savedGoal.goalName,
+    });
+    
+    return savedGoal;
+  } catch (error) {
+    console.error('[addFinancialGoal] Error inserting goal:', error);
+    throw error;
+  }
 }
 
 /**
