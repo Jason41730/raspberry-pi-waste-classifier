@@ -103,7 +103,25 @@ export async function POST(request: NextRequest) {
     
     // 如果沒有目標，提供更詳細的錯誤信息
     if (goals.length === 0) {
-      console.error('[Financial Planning] No goals found. Related user IDs:', relatedUserIds);
+      console.error('[Financial Planning] No goals found!');
+      console.error('[Financial Planning] Debug info:', {
+        userId,
+        relatedUserIds,
+        allGoalsCount: allGoals.length,
+        recordsCount: allRecords.length,
+      });
+      
+      // 嘗試直接查詢一次，看看是否有目標
+      const directGoals = await getFinancialGoals(userId);
+      console.error('[Financial Planning] Direct query result:', {
+        directGoalsCount: directGoals.length,
+        directGoals: directGoals.map(g => ({
+          id: g.id,
+          name: g.goalName,
+          userId: g.userId,
+        })),
+      });
+      
       throw new Error('尚未設定財務目標，請先建立財務目標');
     }
 

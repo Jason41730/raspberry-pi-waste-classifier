@@ -30,10 +30,23 @@ export async function GET(request: NextRequest) {
     // 取得所有相關的 user_id（支援使用者對應）
     const relatedUserIds = await getRelatedUserIds(userId);
     
+    console.log('[Goals API] Debug:', {
+      userId,
+      relatedUserIds,
+    });
+    
     // 查詢所有相關用戶的目標
     const allGoals: FinancialGoal[] = [];
     for (const uid of relatedUserIds) {
       const goals = await getFinancialGoals(uid);
+      console.log(`[Goals API] Found ${goals.length} goals for userId: ${uid}`);
+      if (goals.length > 0) {
+        console.log(`[Goals API] Goal details:`, goals.map(g => ({
+          id: g.id,
+          name: g.goalName,
+          userId: g.userId,
+        })));
+      }
       allGoals.push(...goals);
     }
     
