@@ -2,37 +2,15 @@
 
 快速掌握專案核心架構與開發重點。
 
-## 專案整合歷程 (last update: 12/14)
+## 專案架構概覽
 
-### 主要整合工作
+### 核心架構
 
-1. **資料庫統一**
-   - 建立 `accountRecords` collection 作為統一記帳記錄
-   - 實作 `userMappings` 處理 LINE ↔ Web 使用者對應
-   - 統一資料格式（camelCase、ISO 日期）
-
-2. **認證系統整合**
-   - 實作 NextAuth.js session 管理
-   - 支援 Credentials Provider（網頁註冊登入）
-   - 支援 LINE Login（LINE 用戶登入）
-   - 建立 LINE ↔ Web 使用者綁定機制
-
-3. **API 統一**
-   - 建立 `/api/records` RESTful API
-   - 統一處理來自 Web 和 LINE Bot 的記帳請求
-   - 透過 `getRelatedUserIds` 自動查詢相關使用者記錄
-
-4. **部署整合**
-   - 統一部署到 Vercel
-   - 整合所有環境變數
-   - 解決 MongoDB 連線、session 建立等問題
-
-### 架構決策
-
-- **使用者識別**：使用 `userMappings` 實現雙向綁定，而非強制單一 ID
-- **資料格式**：統一使用 `camelCase` 和 ISO 日期格式，避免技術債
-- **Session 管理**：使用 NextAuth.js JWT，取代 query parameter 方式
-- **Prompt 設計**：完全依賴 LLM 語意理解，避免關鍵字匹配
+- **資料庫**：MongoDB Atlas，統一使用 `accountRecords`、`userMappings`、`financialGoals`、`llmPlans` 等 collections
+- **認證**：NextAuth.js (JWT)，支援 Credentials 和 LINE Login
+- **使用者對應**：`userMappings` 實現 LINE ↔ Web 雙向綁定
+- **API**：RESTful API，透過 `getRelatedUserIds` 自動查詢相關記錄
+- **部署**：Vercel，自動部署 Git push
 
 ## LINE Bot
 
@@ -45,42 +23,21 @@
 
 ### 核心檔案
 
-- **System Prompt**: `lib/expenseAgent.ts` (約 280-360 行)
-- **工具描述**: `lib/expenseAgent.ts` (約 23-150 行)
+- **LINE Bot Prompt**: `lib/expenseAgent.ts` (System Prompt + 工具描述)
+- **財務規劃 Prompt**: `lib/planGenerator.ts` (System Prompt + 數據處理)
 
-### 調整 Prompt
+### 調整方式
 
-**System Prompt 位置：**
-```typescript
-// lib/expenseAgent.ts
-const systemPrompt = `你是一個記帳助理...`;
-```
+**LINE Bot Prompt** (`lib/expenseAgent.ts`):
+- System Prompt：約 280-360 行
+- 工具描述：約 23-150 行
+- 設計原則：語意理解優先、上下文記憶、Few-Shot Learning
 
-**關鍵設計原則：**
-1. **語意理解優先**：不使用關鍵字匹配，完全依賴 LLM 語意理解
-2. **上下文記憶**：明確指示 LLM 參考對話歷史
-3. **Few-Shot Learning**：提供 5+ 個對話範例
-4. **工具使用規範**：明確說明何時呼叫工具、如何提取資訊
+**財務規劃 Prompt** (`lib/planGenerator.ts`):
+- System Prompt：包含核心原則、任務定義、輸出格式
+- 防護機制：輸入驗證、輸出清理、fallback 機制
 
-**工具描述位置：**
-```typescript
-// lib/expenseAgent.ts
-const tools = [
-  {
-    type: 'function' as const,
-    function: {
-      name: 'add_expense',
-      description: `...`, // 這裡調整工具描述
-    }
-  }
-];
-```
-
-### Prompt 優化重點
-
-- **對話記憶**：強調「必須參考對話歷史」來理解「對」、「正確」等確認詞
-- **意圖判斷**：避免關鍵字匹配，依賴語意理解
-- **錯誤處理**：提供清楚的錯誤訊息和處理方式
+詳細指南請參考 [docs/PROMPT_GUIDE.md](./docs/PROMPT_GUIDE.md)
 
 ## 對話記憶管理
 
@@ -159,20 +116,24 @@ await saveConversationMessage(userId, 'assistant', reply);
 - **檔案**: `app/api/auth/[...nextauth]/route.ts`
 - **策略**: Credentials Provider + LINE Login
 
-## 測試
+## 開發工具
 
+### 測試
 ```bash
 npm test          # 執行測試
 npm run test:watch # 監聽模式
 npm run test:ui    # UI 模式
 ```
 
-**測試檔案**:
-- `tests/admin.test.ts`: Admin 權限檢查
-- `tests/api.test.ts`: API 端點測試
-- `tests/userMapping.test.ts`: 使用者對應
-- `tests/accountDb.test.ts`: 記帳資料庫操作
-- `tests/expenseAgent.test.ts`: LLM 互動（待實作）
+### 檢查工具
+```bash
+npm run check-params  # 檢查 Next.js 16 params Promise 處理
+```
+
+### 技術指南
+- **Next.js 16 Params**: `docs/NEXTJS16_PARAMS_GUIDE.md`
+- **數據獲取架構**: `docs/DATA_FETCHING_ARCHITECTURE.md`
+- **Prompt 工程**: `docs/PROMPT_GUIDE.md`
 
 ## 環境變數
 
