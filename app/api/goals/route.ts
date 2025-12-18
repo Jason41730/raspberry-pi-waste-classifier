@@ -93,6 +93,9 @@ export async function POST(request: NextRequest) {
     const userId = session.user.id;
     const body = await request.json();
     
+    console.log('[Goals API] Creating goal with userId:', userId);
+    console.log('[Goals API] Request body:', body);
+    
     const { goalName, targetAmount, currentSavedAmount, targetDate } = body;
 
     // 驗證必填欄位
@@ -116,12 +119,22 @@ export async function POST(request: NextRequest) {
       : 0;
 
     // 建立目標
-    const goal = await addFinancialGoal({
+    const goalData = {
       userId,
       goalName,
       targetAmount,
       currentSavedAmount: savedAmount,
       targetDate: new Date(targetDate),
+    };
+    
+    console.log('[Goals API] Goal data to save:', goalData);
+    
+    const goal = await addFinancialGoal(goalData);
+    
+    console.log('[Goals API] Goal created successfully:', {
+      id: goal.id,
+      userId: goal.userId,
+      goalName: goal.goalName,
     });
 
     return NextResponse.json(goal, { status: 201 });

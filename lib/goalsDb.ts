@@ -105,6 +105,12 @@ export async function getFinancialGoal(
 export async function addFinancialGoal(
   goal: Omit<FinancialGoal, 'id' | 'createdAt'>
 ): Promise<FinancialGoal> {
+  console.log('[addFinancialGoal] Entry with goal:', {
+    userId: goal.userId,
+    goalName: goal.goalName,
+    targetAmount: goal.targetAmount,
+  });
+  
   const db = await getDb();
   const collection = db.collection(COLLECTIONS.FINANCIAL_GOALS);
 
@@ -115,8 +121,27 @@ export async function addFinancialGoal(
     createdAt: now,
   };
 
-  const result = await collection.insertOne(toMongoDB(newGoal));
-  return fromMongoDB({ ...newGoal, _id: result.insertedId });
+  const mongoDoc = toMongoDB(newGoal);
+  console.log('[addFinancialGoal] MongoDB document to insert:', {
+    userId: mongoDoc.userId,
+    goalName: mongoDoc.goalName,
+    userIdType: typeof mongoDoc.userId,
+  });
+
+  const result = await collection.insertOne(mongoDoc);
+  console.log('[addFinancialGoal] Insert result:', {
+    insertedId: result.insertedId?.toString(),
+    acknowledged: result.acknowledged,
+  });
+  
+  const savedGoal = fromMongoDB({ ...newGoal, _id: result.insertedId });
+  console.log('[addFinancialGoal] Saved goal:', {
+    id: savedGoal.id,
+    userId: savedGoal.userId,
+    goalName: savedGoal.goalName,
+  });
+  
+  return savedGoal;
 }
 
 /**
