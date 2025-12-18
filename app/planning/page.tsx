@@ -80,31 +80,38 @@ export default function PlanningPage() {
         setError(null);
       } else {
         const text = await response.text();
-        console.error('[Financial Planning] Response text:', text);
+        console.error('=== [Financial Planning] API Error Response ===');
+        console.error('Status:', response.status, response.statusText);
+        console.error('Response Text:', text);
+        
         let data;
         try {
           data = JSON.parse(text);
+          console.error('Parsed Response:', data);
         } catch (e) {
+          console.error('Failed to parse JSON:', e);
           data = { error: text || "生成規劃時發生錯誤" };
         }
         
-        console.error('[Financial Planning] API Error:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: data.error,
-          debug: data.debug,
-          fullResponse: data,
-        });
+        console.error('=== [Financial Planning] Error Details ===');
+        console.error('Error Message:', data.error);
+        console.error('Full Response Object:', JSON.stringify(data, null, 2));
         
         setError(data.error || "生成規劃時發生錯誤");
         
-        // 如果有調試信息，也在控制台顯示
+        // 如果有調試信息，詳細顯示
         if (data.debug) {
-          console.error('[Financial Planning] Debug Info:', data.debug);
-          console.error('[Financial Planning] UserId:', data.debug.userId);
-          console.error('[Financial Planning] Related UserIds:', data.debug.relatedUserIds);
-          console.error('[Financial Planning] Goals Found:', data.debug.allGoalsCount);
-          console.error('[Financial Planning] Direct Goals:', data.debug.directGoalsCount);
+          console.error('=== [Financial Planning] Debug Information ===');
+          console.error('UserId:', data.debug.userId);
+          console.error('Related UserIds:', data.debug.relatedUserIds);
+          console.error('Total Goals Found:', data.debug.allGoalsCount);
+          console.error('Direct Goals Count:', data.debug.directGoalsCount);
+          console.error('Records Count:', data.debug.recordsCount);
+          console.error('Query Errors:', data.debug.queryErrors);
+          console.error('Suggestion:', data.debug.suggestion);
+          console.error('Full Debug Object:', JSON.stringify(data.debug, null, 2));
+        } else {
+          console.warn('No debug information in response');
         }
       }
     } catch (err) {
