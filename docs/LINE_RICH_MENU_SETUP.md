@@ -1,6 +1,54 @@
 # LINE Rich Menu 設定指南
 
-使用 LINE Developers Console 網頁介面設定 Rich Menu，比程式碼設定更簡單。
+本專案支援兩種方式設定 Rich Menu：
+1. **程式碼設定**（推薦）：使用 API 或腳本自動設定
+2. **網頁設定**：使用 LINE Developers Console 手動設定
+
+## 方式一：程式碼設定（推薦）
+
+### 使用管理腳本（最簡單）
+
+```bash
+npm run setup-richmenu
+```
+
+這個腳本會：
+- 自動生成 Rich Menu 圖片
+- 創建 Rich Menu 並上傳圖片
+- 設為預設 Rich Menu
+
+### 使用 API
+
+#### 創建 Rich Menu
+```bash
+curl -X POST https://your-domain.com/api/line/richmenu \
+  -H "Content-Type: application/json" \
+  -d '{"webUrl": "https://your-domain.com"}'
+```
+
+#### 列出所有 Rich Menu
+```bash
+curl https://your-domain.com/api/line/richmenu
+```
+
+#### 刪除所有 Rich Menu
+```bash
+curl -X DELETE https://your-domain.com/api/line/richmenu
+```
+
+### Rich Menu 配置
+
+預設配置（2x2 布局）：
+- **左上**：記帳（發送「記帳」訊息）
+- **右上**：查詢記錄（發送「查詢記錄」訊息）
+- **左下**：設定目標（發送「設定目標」訊息）
+- **右下**：開啟網頁版（URI 動作）
+
+圖片會自動生成，包含清晰的按鈕標籤和圖示。
+
+## 方式二：網頁設定
+
+使用 LINE Developers Console 網頁介面設定 Rich Menu。
 
 ## 前置準備
 

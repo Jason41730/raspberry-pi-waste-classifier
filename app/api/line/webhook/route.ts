@@ -94,8 +94,35 @@ export async function POST(request: NextRequest) {
         try {
           console.log('Processing message:', { userId, userText });
           
-          // 使用 expense agent 處理訊息
-          const replyText = await chat(userText, userId);
+          // 處理 Rich Menu 觸發的快捷訊息
+          let replyText: string;
+          
+          if (userText === '記帳') {
+            replyText = `📝 記帳功能
+
+請直接告訴我您的收支記錄，例如：
+• 「午餐 150 元」
+• 「今天買了咖啡 80 元」
+• 「收入 5000 元」
+
+我會自動幫您記錄！`;
+          } else if (userText === '查詢記錄') {
+            // 使用 expense agent 查詢記錄
+            replyText = await chat('查詢最近的記錄', userId);
+          } else if (userText === '設定目標') {
+            replyText = `🎯 設定財務目標
+
+您可以：
+1. 點擊下方「開啟網頁版」按鈕，在網頁上設定目標
+2. 或告訴我您的目標，例如：
+   • 「目標：存 10 萬元買筆電」
+   • 「目標：6 個月存 5 萬元」
+
+我會幫您記錄並追蹤進度！`;
+          } else {
+            // 其他訊息使用 expense agent 處理
+            replyText = await chat(userText, userId);
+          }
           
           console.log('Generated reply:', replyText);
 
