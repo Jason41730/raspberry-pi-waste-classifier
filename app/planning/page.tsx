@@ -11,7 +11,7 @@ import EnhancedNotionReport from "@/components/planning/EnhancedNotionReport";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import type { LLMPlan, FinancialGoal } from "@/types";
-import { TrendingUp, Loader2, Target, Check } from "lucide-react";
+import { TrendingUp, Loader2, Target, Check, CheckCircle2, X } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function PlanningPage() {
@@ -133,8 +133,18 @@ export default function PlanningPage() {
       if (response.ok) {
         const data = await response.json();
         console.log('[Financial Planning] Plan generated successfully:', data);
-        setPlan(data);
-        setError(null);
+        
+        // 檢查是否是已達成目標的響應
+        if (data.error && data.achievedGoals) {
+          // 這是已達成目標的友好訊息，顯示為成功訊息而不是錯誤
+          setError(null);
+          // 可以選擇顯示一個成功提示，或者直接顯示訊息
+          // 這裡我們將它作為錯誤訊息顯示，但使用友好的樣式
+          setError(data.error);
+        } else {
+          setPlan(data);
+          setError(null);
+        }
       } else {
         const text = await response.text();
         console.error('=== [Financial Planning] API Error Response ===');
@@ -187,10 +197,29 @@ export default function PlanningPage() {
           <p className="text-gray-600 dark:text-gray-400 mt-1">獲得個人化的財務建議</p>
         </div>
 
-        {/* Error Message */}
+        {/* Error Message or Success Message */}
         {error && (
           <Card>
-            <ErrorAlert message={error} onDismiss={() => setError(null)} />
+            {error.includes("已達成目標") ? (
+              <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
+                <div className="flex items-start space-x-3">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 mt-0.5 flex-shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm text-green-800 dark:text-green-200 font-medium">恭喜！</p>
+                    <p className="text-sm text-green-700 dark:text-green-300 mt-1">{error}</p>
+                  </div>
+                  <button
+                    onClick={() => setError(null)}
+                    className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-200 transition-colors"
+                    aria-label="關閉訊息"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ErrorAlert message={error} onDismiss={() => setError(null)} />
+            )}
           </Card>
         )}
 

@@ -183,8 +183,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 檢查是否有已達成的目標
+    const achievedGoals = goals.filter(g => g.currentSavedAmount >= g.targetAmount);
+    const unachievedGoals = goals.filter(g => g.currentSavedAmount < g.targetAmount);
+    
+    // 如果所有選定的目標都已達成，返回友好訊息
+    if (achievedGoals.length > 0 && unachievedGoals.length === 0) {
+      const goalNames = achievedGoals.map(g => g.goalName).join('、');
+      return NextResponse.json(
+        {
+          error: `恭喜！您選定的目標（${goalNames}）已經達成目標囉！🎉`,
+          achievedGoals: achievedGoals.map(g => ({
+            id: g.id,
+            name: g.goalName,
+            currentAmount: g.currentSavedAmount,
+            targetAmount: g.targetAmount,
+          })),
+        },
+        { status: 200 }
+      );
+    }
+
+    // 如果有部分目標已達成，只對未達成的目標進行規劃
+    const goalsToPlan = unachievedGoals.length > 0 ? unachievedGoals : goals;
+
     // 生成財務規劃
-    const plan = await generateFinancialPlan(userId, allRecords, goals);
+    const plan = await generateFinancialPlan(userId, allRecords, goalsToPlan);
 
     // 儲存到 MongoDB
     const db = await getDb();
