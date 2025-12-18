@@ -61,6 +61,14 @@ export async function POST(request: NextRequest) {
     for (const uid of relatedUserIds) {
       const goals = await getFinancialGoals(uid);
       console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
+      if (goals.length > 0) {
+        console.log(`[Financial Planning] Goal details for ${uid}:`, goals.map(g => ({
+          id: g.id,
+          name: g.goalName,
+          targetAmount: g.targetAmount,
+          userId: g.userId,
+        })));
+      }
       allGoals.push(...goals);
     }
     
@@ -89,8 +97,15 @@ export async function POST(request: NextRequest) {
         name: g.goalName,
         targetAmount: g.targetAmount,
         currentSaved: g.currentSavedAmount,
+        userId: g.userId,
       })),
     });
+    
+    // 如果沒有目標，提供更詳細的錯誤信息
+    if (goals.length === 0) {
+      console.error('[Financial Planning] No goals found. Related user IDs:', relatedUserIds);
+      throw new Error('尚未設定財務目標，請先建立財務目標');
+    }
 
     // 生成財務規劃
     const plan = await generateFinancialPlan(userId, allRecords, goals);

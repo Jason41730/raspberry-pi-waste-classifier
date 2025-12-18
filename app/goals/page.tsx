@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
+import { goalsStorage } from "@/lib/storage";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
@@ -51,6 +52,7 @@ export default function GoalsPage() {
     if (!session?.user?.id) return;
     
     try {
+      // 先從 API 載入目標
       const response = await fetch("/api/goals", {
         credentials: "include",
       });
@@ -58,6 +60,46 @@ export default function GoalsPage() {
       if (response.ok) {
         const data = await response.json();
         setGoals(data);
+        
+        // 如果 API 沒有目標，檢查 localStorage 是否有目標需要遷移
+        if (data.length === 0 && typeof window !== "undefined") {
+          const localGoals = goalsStorage.getAll(session.user.id);
+          if (localGoals.length > 0) {
+            console.log(`[Goals Migration] Found ${localGoals.length} goals in localStorage, migrating...`);
+            
+            // 遷移目標到 MongoDB
+            const migrateResponse = await fetch("/api/goals/migrate", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              credentials: "include",
+              body: JSON.stringify({ goals: localGoals }),
+            });
+            
+            if (migrateResponse.ok) {
+              const migrateResult = await migrateResponse.json();
+              console.log(`[Goals Migration] Migrated ${migrateResult.migrated} goals`);
+              
+              // 清除 localStorage 中的目標
+              const allLocalGoals = goalsStorage.getAll(session.user.id);
+              allLocalGoals.forEach(goal => {
+                goalsStorage.delete(goal.id);
+              });
+              
+              // 重新載入目標
+              const reloadResponse = await fetch("/api/goals", {
+                credentials: "include",
+              });
+              if (reloadResponse.ok) {
+                const reloadData = await reloadResponse.json();
+                setGoals(reloadData);
+              }
+            } else {
+              console.error("Failed to migrate goals:", await migrateResponse.text());
+            }
+          }
+        }
       } else {
         console.error("Failed to load goals:", response.statusText);
       }
