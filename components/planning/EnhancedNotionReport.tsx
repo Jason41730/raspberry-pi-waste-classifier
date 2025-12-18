@@ -164,25 +164,44 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
   const extractKeyPoints = (content: string): { numbers: string[]; highlights: string[]; summary: string } => {
     const numbers: string[] = [];
     const highlights: string[] = [];
+    const lines = content.split('\n');
     
-    // 優先提取螢光筆標記（==text==）的內容
-    const highlightMatches = content.match(/==(.+?)==/g);
-    if (highlightMatches) {
-      highlightMatches.forEach(match => {
-        const text = match.replace(/==/g, '').trim();
-        if (text && text.length > 0 && text.length < 80) {
-          highlights.push(text);
-        }
-      });
-    }
+    // 優先提取螢光筆標記（==text==）的內容 - 提取完整句子
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      const highlightMatches = trimmed.match(/==(.+?)==/g);
+      if (highlightMatches) {
+        highlightMatches.forEach(match => {
+          const text = match.replace(/==/g, '').trim();
+          // 提取包含螢光筆標記的完整句子，而不只是標記的部分
+          if (text && text.length > 0 && text.length < 100) {
+            // 如果標記的內容本身就是完整句子，直接使用
+            if (text.length > 20 && (text.includes('。') || text.includes('，') || text.includes('：'))) {
+              highlights.push(text);
+            } else {
+              // 否則提取包含標記的完整句子
+              const sentenceMatch = trimmed.match(/(.+?==.+?==.+?)/);
+              if (sentenceMatch && sentenceMatch[1].length < 100) {
+                const fullSentence = sentenceMatch[1].replace(/==/g, '').trim();
+                if (fullSentence && !highlights.some(h => h.includes(fullSentence) || fullSentence.includes(h))) {
+                  highlights.push(fullSentence);
+                }
+              } else {
+                highlights.push(text);
+              }
+            }
+          }
+        });
+      }
+    });
     
     // 提取數字（NT$、%、天數等）- 只提取有意義的關鍵數字
     const numberPatterns = [
       /NT\$?\s*[\d,]+/g,
-      /[\d,]+%/g,
-      /[\d,]+天/g,
-      /[\d,]+週/g,
-      /[\d,]+個月/g,
+      /[\d,.]+%/g,
+      /[\d,]+\s*天/g,
+      /[\d,]+\s*週/g,
+      /[\d,]+\s*個月/g,
     ];
     
     const allNumbers: string[] = [];
@@ -197,41 +216,44 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     numbers.push(...[...new Set(allNumbers)].slice(0, 5));
     
     // 如果還沒有足夠的 highlights，補充其他重點
-    if (highlights.length < 3) {
-      const lines = content.split('\n');
+    if (highlights.length < 2) {
       lines.forEach(line => {
         const trimmed = line.trim();
         // 粗體文字（但跳過已經在螢光筆中的）
         const boldMatches = trimmed.match(/\*\*(.+?)\*\*/g);
-        if (boldMatches && highlights.length < 3) {
+        if (boldMatches && highlights.length < 2) {
           boldMatches.forEach(m => {
             const text = m.replace(/\*\*/g, '').trim();
             // 檢查是否已經在 highlights 中（避免重複）
-            if (text && !highlights.some(h => h.includes(text) || text.includes(h))) {
+            if (text && text.length > 10 && !highlights.some(h => h.includes(text) || text.includes(h))) {
               highlights.push(text);
             }
           });
         }
-        // 包含"建議"、"可以"、"應該"的句子（但跳過已經在螢光筆中的）
-        if ((trimmed.includes('建議') || trimmed.includes('可以') || trimmed.includes('應該')) && highlights.length < 3) {
-          const sentence = trimmed.substring(0, 80);
-          if (sentence.length > 0 && !highlights.some(h => h.includes(sentence) || sentence.includes(h))) {
+        // 包含"建議"、"可以"、"應該"、"觀察"的句子（但跳過已經在螢光筆中的）
+        if ((trimmed.includes('建議') || trimmed.includes('可以') || trimmed.includes('應該') || trimmed.includes('觀察')) && highlights.length < 2) {
+          const sentence = trimmed.substring(0, 90);
+          if (sentence.length > 15 && !highlights.some(h => h.includes(sentence) || sentence.includes(h))) {
             highlights.push(sentence);
           }
         }
       });
     }
     
-    // 生成一句話摘要（取前兩行非標題內容）
-    const lines = content.split('\n');
-    const summaryLines = lines
-      .filter(l => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('-') && !l.trim().startsWith('>'))
-      .slice(0, 2);
-    const summary = summaryLines.join(' ').substring(0, 100) + (summaryLines.join(' ').length > 100 ? '...' : '');
+    // 生成一句話摘要（優先使用第一個 highlight，或取前兩行非標題內容）
+    let summary = '';
+    if (highlights.length > 0) {
+      summary = highlights[0].substring(0, 100) + (highlights[0].length > 100 ? '...' : '');
+    } else {
+      const summaryLines = lines
+        .filter(l => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('-') && !l.trim().startsWith('>'))
+        .slice(0, 2);
+      summary = summaryLines.join(' ').substring(0, 100) + (summaryLines.join(' ').length > 100 ? '...' : '');
+    }
     
     return { 
       numbers: numbers, 
-      highlights: highlights.slice(0, 3),
+      highlights: highlights.slice(0, 2), // 最多顯示 2 個重點
       summary: summary || content.substring(0, 100) + '...'
     };
   };
@@ -346,7 +368,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     }));
 
   // 解析 Markdown 並支援更多格式
-  const parseMarkdown = (text: string) => {
+  const parseMarkdown = (text: string, cardColor?: string) => {
     const lines = text.split('\n');
     const elements: React.ReactElement[] = [];
     let currentList: string[] = [];
@@ -392,7 +414,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       return highlighted;
     };
 
-    const flushList = () => {
+    const flushList = (cardColor?: string) => {
       if (currentList.length > 0) {
         // 流暢的列表樣式 - 減少卡片感，更活潑
         elements.push(
@@ -405,9 +427,11 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
               // 自動標記關鍵詞（作為 LLM 標記的補充）
               itemText = autoHighlightKeywords(itemText);
               const parts = itemText.split(/(\*\*.*?\*\*|`.*?`|==.*?==)/g);
+              // 使用卡片顏色或預設藍色
+              const triangleColor = cardColor || 'text-planova-cadetBlue dark:text-planova-cadetBlueLight';
               return (
                 <li key={i} className="flex items-start space-x-3 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] group pl-3 pr-2 hover:bg-gray-50/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-200 py-2 -ml-3">
-                  <span className="text-green-500 dark:text-green-400 mt-1.5 flex-shrink-0 font-bold text-lg group-hover:scale-125 group-hover:translate-x-0.5 transition-transform">▸</span>
+                  <span className={`${triangleColor} mt-1.5 flex-shrink-0 font-bold text-lg group-hover:scale-125 group-hover:translate-x-0.5 transition-transform`}>▸</span>
                   <span className="flex-1">
                     {parts.map((part, j) => {
                       if (part.startsWith('**') && part.endsWith('**')) {
@@ -424,10 +448,10 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                           </code>
                         );
                       }
-                      // 螢光筆標記（==文字==）- Notion 風格，更明顯
+                      // 螢光筆標記（==文字==）- Notion 風格（淡黃色背景，無邊框）
                       if (part.startsWith('==') && part.endsWith('==')) {
                         return (
-                          <mark key={j} className="bg-yellow-200/90 dark:bg-yellow-700/70 text-gray-900 dark:text-gray-100 px-2.5 py-1 rounded-md font-medium not-italic shadow-md border border-yellow-300/40 dark:border-yellow-600/40 hover:shadow-lg transition-shadow">
+                          <mark key={j} className="bg-yellow-200/60 dark:bg-yellow-900/40 text-gray-900 dark:text-gray-100 px-1 py-0.5 rounded font-normal not-italic">
                             {part.slice(2, -2)}
                           </mark>
                         );
@@ -476,10 +500,10 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                   </code>
                 );
               }
-              // 螢光筆標記（==文字==）- Notion 風格，更明顯
+              // 螢光筆標記（==文字==）- Notion 風格（淡黃色背景，無邊框）
               if (part.startsWith('==') && part.endsWith('==')) {
                 return (
-                  <mark key={i} className="bg-yellow-200/90 dark:bg-yellow-700/70 text-gray-900 dark:text-gray-100 px-2.5 py-1 rounded-md font-medium not-italic shadow-md border border-yellow-300/40 dark:border-yellow-600/40 hover:shadow-lg transition-shadow">
+                  <mark key={i} className="bg-yellow-200/60 dark:bg-yellow-900/40 text-gray-900 dark:text-gray-100 px-1 py-0.5 rounded font-normal not-italic">
                     {part.slice(2, -2)}
                   </mark>
                 );
@@ -527,7 +551,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
       // Callout（引用框）
       if (trimmedLine.startsWith('> ')) {
-        flushList();
+        flushList(cardColor);
         flushParagraph();
         if (!inCallout) {
           inCallout = true;
@@ -537,7 +561,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // H2 標題（##）
       else if (trimmedLine.startsWith('## ')) {
-        flushList();
+        flushList(cardColor);
         flushParagraph();
         flushCallout();
         const title = trimmedLine.replace('## ', '');
@@ -554,7 +578,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // H3 標題（###）
       else if (trimmedLine.startsWith('### ')) {
-        flushList();
+        flushList(cardColor);
         flushParagraph();
         flushCallout();
         const title = trimmedLine.replace('### ', '');
@@ -567,7 +591,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // 分隔線（---）
       else if (trimmedLine === '---' || trimmedLine === '***') {
-        flushList();
+        flushList(cardColor);
         flushParagraph();
         flushCallout();
         elements.push(<NotionDivider key={`divider-${index}`} />);
@@ -581,13 +605,13 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // 空行
       else if (!trimmedLine) {
-        flushList();
+        flushList(cardColor);
         flushParagraph();
         flushCallout();
       }
       // 普通段落
       else {
-        flushList();
+        flushList(cardColor);
         flushCallout();
         currentParagraph.push(trimmedLine);
       }
@@ -1020,22 +1044,36 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                             )}
                           </h3>
                           {!isExpanded && (
-                            <div className="space-y-2 mt-2">
-                              {/* 重點摘要（優先顯示螢光筆標記的內容） */}
+                            <div className="space-y-2.5 mt-3">
+                              {/* 重點摘要（優先顯示螢光筆標記的內容，這些是最重要的洞察） */}
                               {section.keyPoints.highlights.length > 0 ? (
-                                <div className="space-y-1.5">
-                                  {section.keyPoints.highlights.map((highlight: string, i: number) => (
-                                    <p key={i} className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 flex items-start">
-                                      <span className="text-planova-cadetBlue dark:text-planova-cadetBlueLight mr-1.5 mt-0.5 flex-shrink-0">•</span>
-                                      <span>{highlight}</span>
-                                    </p>
-                                  ))}
+                                <div className="space-y-2">
+                                  {section.keyPoints.highlights.slice(0, 2).map((highlight: string, i: number) => {
+                                    // 檢查是否包含螢光筆標記
+                                    const hasHighlight = highlight.includes('==');
+                                    const cleanHighlight = highlight.replace(/==/g, '');
+                                    
+                                    return (
+                                      <p key={i} className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2 flex items-start leading-relaxed">
+                                        <span className={`${colorScheme.icon} mr-2 mt-0.5 flex-shrink-0 font-bold text-lg`}>▸</span>
+                                        <span className="flex-1">
+                                          {hasHighlight ? (
+                                            <span className="bg-yellow-200/60 dark:bg-yellow-900/40 px-1.5 py-0.5 rounded">
+                                              {cleanHighlight}
+                                            </span>
+                                          ) : (
+                                            <span>{highlight}</span>
+                                          )}
+                                        </span>
+                                      </p>
+                                    );
+                                  })}
                                 </div>
-                              ) : (
-                                <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
+                              ) : section.keyPoints.summary ? (
+                                <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 leading-relaxed">
                                   {section.keyPoints.summary}
                                 </p>
-                              )}
+                              ) : null}
                               {/* 關鍵數字標籤（只顯示真正重要的數字，最多3個） */}
                               {section.keyPoints.numbers.length > 0 && (
                                 <div className="flex flex-wrap gap-2 pt-1">
@@ -1048,10 +1086,10 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                                     return (
                                       <span
                                         key={i}
-                                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border shadow-sm transition-all hover:scale-105 cursor-default
-                                          bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30
-                                          text-blue-700 dark:text-blue-300
-                                          border-blue-200 dark:border-blue-700"
+                                        className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border shadow-sm transition-all hover:scale-105 cursor-default
+                                          bg-white/60 dark:bg-slate-800/60
+                                          ${colorScheme.icon}
+                                          ${colorScheme.border}`}
                                         title={isPercentage ? '百分比' : isAmount ? '金額' : isTime ? '時間' : '關鍵數字'}
                                       >
                                         {num}
@@ -1088,7 +1126,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                         <div className="mt-4 pt-6 border-t border-white/50 dark:border-slate-700/50">
                           <div className="prose prose-slate dark:prose-invert max-w-none">
                             <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-1">
-                              {parseMarkdown(section.content)}
+                              {parseMarkdown(section.content, colorScheme.icon)}
                             </div>
                           </div>
                         </div>
