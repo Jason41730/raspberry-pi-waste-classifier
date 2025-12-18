@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/**
+ * 主題顏色變數定義
+ * 
+ * 注意：不使用 @media (prefers-color-scheme: dark) 媒體查詢
+ * 因為 next-themes 會通過 .dark class 來控制深色模式
+ * 這樣可以確保用戶手動切換的主題優先於系統偏好
+ */
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -10,13 +18,6 @@
 .dark {
   --background: #0f172a;
   --foreground: #f1f5f9;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f172a;
-    --foreground: #f1f5f9;
-  }
 }
 
 body {

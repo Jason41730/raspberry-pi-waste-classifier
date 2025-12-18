@@ -3,7 +3,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { userStorage, goalsStorage } from "@/lib/storage";
 import { fetchRecords } from "@/lib/apiClient";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { format, subDays } from "date-fns";
@@ -35,10 +34,17 @@ export default function DashboardPage() {
       const userRecords = await fetchRecords();
       setRecords(userRecords);
 
-      // Goals 仍使用 localStorage（未來也會遷移）
-      const userId = session.user.id;
-      const userGoals = goalsStorage.getAll(userId);
-      setGoals(userGoals);
+      // 從 API 載入財務目標
+      const goalsResponse = await fetch("/api/goals", {
+        credentials: "include",
+      });
+      if (goalsResponse.ok) {
+        const userGoals = await goalsResponse.json();
+        setGoals(userGoals);
+      } else {
+        console.error("Failed to load goals:", goalsResponse.status);
+        setGoals([]);
+      }
     } catch (error) {
       console.error('Failed to load data:', error);
       // 如果 API 失敗，顯示錯誤訊息

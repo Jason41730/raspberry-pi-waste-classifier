@@ -50,7 +50,7 @@ export default function Header() {
   const isDark = theme === "dark";
 
   return (
-    <header className="bg-planova-cadetBlue sticky top-0 z-50 transition-colors shadow-lg">
+    <header className="fixed top-0 left-0 right-0 bg-planova-cadetBlue z-50 transition-colors shadow-lg">
       <div className="px-6 py-4">
         <div className="flex items-center justify-between">
           {/* Planova 標誌 - 左側 */}
