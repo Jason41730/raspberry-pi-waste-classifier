@@ -53,8 +53,12 @@ export default function PlanningPage() {
   };
 
   const handleGeneratePlan = async () => {
-    if (!session?.user?.id) return;
+    if (!session?.user?.id) {
+      console.error('[Financial Planning] No user ID in session');
+      return;
+    }
 
+    console.log('[Financial Planning] Starting plan generation, userId:', session.user.id);
     setIsLoading(true);
     setError(null);
 
@@ -64,29 +68,47 @@ export default function PlanningPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
       });
+
+      console.log('[Financial Planning] Response status:', response.status, response.statusText);
 
       if (response.ok) {
         const data = await response.json();
+        console.log('[Financial Planning] Plan generated successfully:', data);
         setPlan(data);
         setError(null);
       } else {
-        const data = await response.json().catch(() => ({ error: "生成規劃時發生錯誤" }));
+        const text = await response.text();
+        console.error('[Financial Planning] Response text:', text);
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          data = { error: text || "生成規劃時發生錯誤" };
+        }
+        
         console.error('[Financial Planning] API Error:', {
           status: response.status,
           statusText: response.statusText,
           error: data.error,
           debug: data.debug,
+          fullResponse: data,
         });
+        
         setError(data.error || "生成規劃時發生錯誤");
         
         // 如果有調試信息，也在控制台顯示
         if (data.debug) {
           console.error('[Financial Planning] Debug Info:', data.debug);
+          console.error('[Financial Planning] UserId:', data.debug.userId);
+          console.error('[Financial Planning] Related UserIds:', data.debug.relatedUserIds);
+          console.error('[Financial Planning] Goals Found:', data.debug.allGoalsCount);
+          console.error('[Financial Planning] Direct Goals:', data.debug.directGoalsCount);
         }
       }
     } catch (err) {
-      console.error("Error generating plan:", err);
+      console.error("[Financial Planning] Network/Parse Error:", err);
       setError("生成規劃時發生錯誤，請稍後再試");
     } finally {
       setIsLoading(false);
