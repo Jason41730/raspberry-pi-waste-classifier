@@ -165,6 +165,7 @@ export function createGoalsCarousel(
     altText: `您的財務目標（共 ${goals.length} 個）`,
     template: {
       type: 'carousel',
+      columns: columns,
     },
   };
 }

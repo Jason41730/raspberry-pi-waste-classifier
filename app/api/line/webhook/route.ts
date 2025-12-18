@@ -224,20 +224,27 @@ export async function POST(request: NextRequest) {
               } catch (carouselError) {
                 console.error('Error sending carousel, falling back to text:', carouselError);
                 // 如果 Carousel 失敗，回退到文字訊息
-                const goalsText = goals
-                  .slice(0, 5)
-                  .map((g, i) => {
-                    const progress = g.targetAmount > 0 
-                      ? Math.round((g.currentSavedAmount / g.targetAmount) * 100) 
-                      : 0;
-                    return `${i + 1}. ${g.goalName} - ${progress}% (${g.currentSavedAmount}/${g.targetAmount})`;
-                  })
-                  .join('\n');
-                
-                await client.replyMessage(event.replyToken, {
-                  type: 'text',
-                  text: `🎯 您的財務目標（共 ${goals.length} 個）：\n\n${goalsText}\n\n點擊下方「開啟網頁版」查看完整目標`,
-                });
+                // 注意：replyToken 只能使用一次，如果第一次失敗，fallback 也會失敗
+                // 但我們仍然嘗試，因為有些錯誤可能不是 token 相關的
+                try {
+                  const goalsText = goals
+                    .slice(0, 5)
+                    .map((g, i) => {
+                      const progress = g.targetAmount > 0 
+                        ? Math.round((g.currentSavedAmount / g.targetAmount) * 100) 
+                        : 0;
+                      return `${i + 1}. ${g.goalName} - ${progress}% (${g.currentSavedAmount}/${g.targetAmount})`;
+                    })
+                    .join('\n');
+                  
+                  await client.replyMessage(event.replyToken, {
+                    type: 'text',
+                    text: `🎯 您的財務目標（共 ${goals.length} 個）：\n\n${goalsText}\n\n點擊下方「開啟網頁版」查看完整目標`,
+                  });
+                } catch (fallbackError) {
+                  console.error('Error sending fallback text message:', fallbackError);
+                  // replyToken 已過期，無法再發送訊息
+                }
               }
             }
           } else if (userText === '設定目標') {
