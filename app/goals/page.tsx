@@ -135,6 +135,14 @@ export default function GoalsPage() {
         }
       } else {
         // 新增目標
+        console.log('[Goals Page] Creating goal with data:', {
+          goalName: data.goalName,
+          targetAmount: data.targetAmount,
+          currentSavedAmount: data.currentSavedAmount,
+          targetDate: data.targetDate,
+          userId: session.user.id,
+        });
+        
         const response = await fetch("/api/goals", {
           method: "POST",
           headers: {
@@ -147,6 +155,22 @@ export default function GoalsPage() {
             currentSavedAmount: data.currentSavedAmount,
             targetDate: data.targetDate,
           }),
+        });
+        
+        console.log('[Goals Page] Create goal response status:', response.status);
+        
+        if (!response.ok) {
+          const error = await response.json();
+          console.error('[Goals Page] Failed to create goal:', error);
+          alert(error.error || "建立目標失敗");
+          return;
+        }
+        
+        const createdGoal = await response.json();
+        console.log('[Goals Page] Goal created successfully:', {
+          id: createdGoal.id,
+          userId: createdGoal.userId,
+          goalName: createdGoal.goalName,
         });
 
         if (!response.ok) {
