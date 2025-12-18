@@ -27,7 +27,9 @@ export default function PlanningPage() {
     if (!session?.user?.id) return;
 
     try {
-      const response = await fetch("/api/llm/plan");
+      const response = await fetch("/api/llm/plan", {
+        credentials: "include",
+      });
       if (response.ok) {
         const data = await response.json();
         setPlan(data);
@@ -37,12 +39,16 @@ export default function PlanningPage() {
         setPlan(null);
         setError(null);
       } else {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({ error: "載入規劃時發生錯誤" }));
         setError(data.error || "載入規劃時發生錯誤");
       }
     } catch (err) {
+      // 網絡錯誤或其他錯誤
       console.error("Error loading plan:", err);
-      setError("載入規劃時發生錯誤");
+      // 只有在非 404 的情況下才設置錯誤
+      if (!(err instanceof TypeError && err.message.includes('404'))) {
+        setError("載入規劃時發生錯誤");
+      }
     }
   };
 
