@@ -267,26 +267,55 @@ function validateAndSanitizeOutput(
   }
 
   // 6. 驗證行為調整建議
+  const currentWeeklySavings = stats.weeklyIncome - stats.weeklyExpense;
   let behaviorAdjustments: any[] = [];
   if (Array.isArray(parsed.assumptions.behaviorAdjustments)) {
     behaviorAdjustments = parsed.assumptions.behaviorAdjustments
       .filter((adj: any) => {
-        return (
-          adj &&
-          typeof adj.behavior === 'string' &&
-          adj.behavior.length > 0 &&
-          adj.behavior.length < 100 && // 防止過長
-          typeof adj.reduction === 'number' &&
-          isFinite(adj.reduction) &&
-          adj.reduction >= 0 &&
-          adj.reduction < 100000 && // 防止異常大值
-          typeof adj.daysSaved === 'number' &&
-          isFinite(adj.daysSaved) &&
-          adj.daysSaved >= 0 &&
-          adj.daysSaved < 3650 // 防止超過 10 年
-        );
+        // 基本驗證
+        if (!adj ||
+            typeof adj.behavior !== 'string' ||
+            adj.behavior.length === 0 ||
+            adj.behavior.length >= 100 ||
+            typeof adj.reduction !== 'number' ||
+            !isFinite(adj.reduction) ||
+            adj.reduction < 0 ||
+            adj.reduction >= 100000 ||
+            typeof adj.daysSaved !== 'number' ||
+            !isFinite(adj.daysSaved) ||
+            adj.daysSaved < 0 ||
+            adj.daysSaved >= 3650) {
+          return false;
+        }
+        
+        // 驗證調整後儲蓄的合理性
+        // 如果原本儲蓄為負，調整後至少應該接近 0 或為正
+        const adjustedSavings = currentWeeklySavings + adj.reduction;
+        if (currentWeeklySavings < 0 && adjustedSavings < currentWeeklySavings) {
+          // 調整後比原本更差，過濾掉
+          console.warn(`[validateAndSanitizeOutput] 調整建議使儲蓄變差，已過濾：${adj.behavior}`);
+          return false;
+        }
+        
+        return true;
       })
       .slice(0, 5); // 最多 5 個建議
+    
+    // 如果原本儲蓄為負，確保至少有一個建議能使儲蓄轉為正數
+    if (currentWeeklySavings < 0) {
+      const hasPositiveAdjustment = behaviorAdjustments.some(adj => {
+        const adjustedSavings = currentWeeklySavings + adj.reduction;
+        return adjustedSavings >= 0;
+      });
+      
+      if (!hasPositiveAdjustment && behaviorAdjustments.length > 0) {
+        // 如果沒有建議能使儲蓄轉正，至少確保總減少金額足夠
+        const totalReduction = behaviorAdjustments.reduce((sum, adj) => sum + adj.reduction, 0);
+        if (totalReduction < Math.abs(currentWeeklySavings)) {
+          console.warn('[validateAndSanitizeOutput] 調整建議總和不足以使儲蓄轉正');
+        }
+      }
+    }
   }
 
   return {
@@ -353,6 +382,72 @@ ${goals.map(g => {
     },
     createdAt: new Date(),
   };
+}
+
+/**
+ * 計算預測數據（後端計算，作為 LLM 的備選方案）
+ * 
+ * @param goal - 財務目標
+ * @param weeklySavings - 每週儲蓄金額
+ * @returns 預測數據點陣列
+ */
+function calculatePredictionData(
+  goal: FinancialGoal,
+  weeklySavings: number
+): { date: string; amount: number }[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const targetDate = goal.targetDate instanceof Date 
+    ? new Date(goal.targetDate)
+    : new Date(goal.targetDate);
+  targetDate.setHours(0, 0, 0, 0);
+  
+  const currentAmount = goal.currentSavedAmount;
+  
+  // 計算從今天到目標日期的天數
+  const daysDiff = Math.ceil((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  
+  // 如果日期已過，返回空陣列
+  if (daysDiff <= 0) {
+    return [];
+  }
+  
+  // 計算週數
+  const weeks = daysDiff / 7;
+  
+  // 每週計算一次累積儲蓄（最多 52 個點，避免數據過多）
+  const dataPoints: { date: string; amount: number }[] = [];
+  const maxPoints = 52;
+  const step = Math.max(1, Math.floor(weeks / maxPoints)); // 每 step 週一個點
+  
+  // 添加起始點（今天）
+  dataPoints.push({
+    date: today.toISOString().split('T')[0],
+    amount: Math.max(0, currentAmount),
+  });
+  
+  // 計算中間點
+  for (let week = step; week < weeks; week += step) {
+    const date = new Date(today);
+    date.setDate(date.getDate() + Math.floor(week * 7));
+    
+    if (date <= targetDate) {
+      const amount = currentAmount + (weeklySavings * week);
+      dataPoints.push({
+        date: date.toISOString().split('T')[0],
+        amount: Math.max(0, amount), // 確保不為負數
+      });
+    }
+  }
+  
+  // 確保最後一個點是目標日期
+  const finalAmount = currentAmount + (weeklySavings * weeks);
+  dataPoints.push({
+    date: targetDate.toISOString().split('T')[0],
+    amount: Math.max(0, finalAmount),
+  });
+  
+  return dataPoints;
 }
 
 /**
@@ -440,7 +535,7 @@ export async function generateFinancialPlan(
 
 ## 計算邏輯範例
 
-### 範例 1：單一調整
+### 範例 1：單一調整（正常情況）
 假設：
 - 目標：購買筆電 NT$ 50,000，目前儲蓄 NT$ 25,000，還需 NT$ 25,000
 - 目前每週儲蓄：NT$ 500
@@ -463,6 +558,25 @@ export async function generateFinancialPlan(
 - 調整後每週儲蓄：500 + 700 = NT$ 1,200
 - 調整後達成時間：25,000 ÷ 1,200 ≈ 20.8 週
 - 可提前：50 - 20.8 = 約 29.2 週 = 約 204 天
+
+### 範例 3：負儲蓄情況（重要）
+假設：
+- 目標：購買筆電 NT$ 50,000，目前儲蓄 NT$ 25,000，還需 NT$ 25,000
+- 目前每週儲蓄：NT$ -232（支出大於收入，每週虧損 NT$ 232）
+- 每週外食支出：NT$ 1,200
+
+計算：
+- 原本達成時間：無法達成（儲蓄為負，永遠無法達成目標）
+- 若每週減少外食 NT$ 400，每週可減少虧損 NT$ 400
+- 調整後每週儲蓄：-232 + 400 = NT$ 168（轉為正數）
+- 調整後達成時間：25,000 ÷ 168 ≈ 148.8 週
+- 可提前：從「無法達成」變為「約 149 週達成」
+
+**重要規則**：
+1. 如果目前每週儲蓄為負數，調整建議必須優先減少支出，使儲蓄轉為正數
+2. 調整後的每週儲蓄 = 原本每週儲蓄 + 減少金額（減少金額必須大於等於負儲蓄的絕對值）
+3. 確保調整後的儲蓄 >= 0（或至少接近 0，不能比原本更差）
+4. 在計算「可提前天數」時，如果原本無法達成，應標註為「從無法達成變為可達成」
 
 ## 詳細報告結構要求
 
@@ -504,6 +618,12 @@ export async function generateFinancialPlan(
   const weeklySavings = stats.weeklyIncome - stats.weeklyExpense;
 
   let robustnessHints = '';
+  
+  // 負儲蓄情況的特殊提示
+  if (weeklySavings < 0) {
+    robustnessHints += `\n**重要**：目前每週儲蓄為負數（NT$ ${weeklySavings.toFixed(0)}），表示支出大於收入。調整建議必須優先減少支出，使儲蓄轉為正數。計算調整後儲蓄時，應確保：調整後儲蓄 = 原本儲蓄(${weeklySavings.toFixed(0)}) + 減少金額，且調整後儲蓄 >= 0。`;
+  }
+  
   if (stats.totalExpense > stats.totalIncome * 2) {
     robustnessHints += '\n**注意**：使用者的支出遠大於收入，這可能是數據異常。請在報告中溫和提醒，但不要拒絕回答。';
   }
@@ -607,13 +727,40 @@ ${robustnessHints}
   try {
     const validated = validateAndSanitizeOutput(parsed, stats);
 
+    // 計算優化後每週儲蓄（基於行為調整建議）
+    const totalReduction = validated.assumptions.behaviorAdjustments?.reduce(
+      (sum, adj) => sum + adj.reduction,
+      0
+    ) || 0;
+    const optimizedWeeklySavings = weeklySavings + totalReduction;
+
+    // 為每個目標計算預測數據
+    const predictionData = cleanGoals.map(goal => {
+      const currentWayPoints = calculatePredictionData(goal, weeklySavings);
+      const optimizedWayPoints = calculatePredictionData(goal, optimizedWeeklySavings);
+      
+      return {
+        goalId: goal.id,
+        goalName: goal.goalName,
+        currentWay: currentWayPoints,
+        optimizedWay: optimizedWayPoints,
+        targetAmount: goal.targetAmount,
+        targetDate: goal.targetDate instanceof Date 
+          ? goal.targetDate.toISOString().split('T')[0]
+          : new Date(goal.targetDate).toISOString().split('T')[0],
+      };
+    });
+
     // 構建 LLMPlan 物件
     const plan: LLMPlan = {
       id: '', // 將由 API route 設定
       userId,
       planSummary: validated.planSummary,
       planDetail: validated.planDetail,
-      assumptions: validated.assumptions,
+      assumptions: {
+        ...validated.assumptions,
+        predictionData,
+      },
       createdAt: new Date(),
     };
 

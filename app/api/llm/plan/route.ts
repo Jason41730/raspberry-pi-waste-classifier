@@ -41,6 +41,19 @@ export async function POST(request: NextRequest) {
     fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:35',message:'UserId extracted',data:{userId,userIdType:typeof userId,userIdLength:userId?.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
     // #endregion
 
+    // 解析請求體，獲取可選的 goalIds
+    let selectedGoalIds: string[] | undefined;
+    try {
+      const body = await request.json().catch(() => ({}));
+      if (body.goalIds && Array.isArray(body.goalIds)) {
+        selectedGoalIds = body.goalIds.filter((id: any) => typeof id === 'string' && id.length > 0);
+        console.log(`[Financial Planning] Selected goal IDs: ${selectedGoalIds.join(', ')}`);
+      }
+    } catch (error) {
+      // 如果請求體為空或解析失敗，使用所有目標（向後兼容）
+      console.log('[Financial Planning] No goalIds in request body, using all goals');
+    }
+
     // 取得所有相關的 user_id（支援使用者對應）
     // #region agent log
     fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:37',message:'Before getRelatedUserIds',data:{userId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
@@ -100,7 +113,26 @@ export async function POST(request: NextRequest) {
         goalsMap.set(key, goal);
       }
     });
-    const goals = Array.from(goalsMap.values());
+    let goals = Array.from(goalsMap.values());
+    
+    // 如果指定了 goalIds，只使用選定的目標
+    if (selectedGoalIds && selectedGoalIds.length > 0) {
+      const selectedGoals = goals.filter(goal => selectedGoalIds.includes(goal.id));
+      if (selectedGoals.length === 0) {
+        return NextResponse.json(
+          { 
+            error: '選定的目標不存在或無權限訪問',
+            debug: {
+              selectedGoalIds,
+              availableGoalIds: goals.map(g => g.id),
+            }
+          },
+          { status: 400 }
+        );
+      }
+      goals = selectedGoals;
+      console.log(`[Financial Planning] Filtered to ${goals.length} selected goals`);
+    }
     
     console.log(`[Financial Planning] Unique goals after deduplication: ${goals.length}`);
     if (goals.length > 0) {

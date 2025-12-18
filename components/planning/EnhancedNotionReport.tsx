@@ -14,6 +14,7 @@ import React, { useState, useEffect } from "react";
 import type { LLMPlan, AccountRecord } from "@/types";
 import LineChart from "@/components/charts/LineChart";
 import PieChart from "@/components/charts/PieChart";
+import PredictionChart from "@/components/charts/PredictionChart";
 import { 
   TrendingUp, 
   TrendingDown, 
@@ -508,6 +509,56 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
       {/* Notion Divider */}
       <NotionDivider />
+
+      {/* 預測圖表 - 顯示到目標日的儲蓄預測 */}
+      {safePlan.assumptions.predictionData && safePlan.assumptions.predictionData.length > 0 && (
+        <div className="space-y-5">
+          <div className="flex items-center space-x-3 pb-2 border-b border-gray-200 dark:border-slate-700">
+            <div className="p-2 bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-lg shadow-sm">
+              <TrendingUp className="w-5 h-5 text-purple-600 dark:text-purple-400 animate-pulse" style={{ animationDuration: '2s' }} />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 bg-gradient-to-r from-gray-900 to-purple-700 dark:from-gray-100 dark:to-purple-400 bg-clip-text text-transparent">
+              儲蓄預測圖表
+            </h2>
+          </div>
+          <div className="space-y-6">
+            {safePlan.assumptions.predictionData.map((prediction, index) => (
+              <div
+                key={prediction.goalId || index}
+                className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6 shadow-sm hover:shadow-md transition-all duration-300 hover:border-purple-200 dark:hover:border-purple-800/50"
+              >
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2 flex items-center">
+                    <Target className="w-5 h-5 mr-2 text-purple-600 dark:text-purple-400" />
+                    {prediction.goalName}
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    目標金額：NT$ {prediction.targetAmount.toLocaleString()} | 
+                    目標日期：{new Date(prediction.targetDate).toLocaleDateString('zh-TW')}
+                  </p>
+                </div>
+                <PredictionChart
+                  goalName={prediction.goalName}
+                  currentWay={prediction.currentWay}
+                  optimizedWay={prediction.optimizedWay}
+                  targetAmount={prediction.targetAmount}
+                  targetDate={prediction.targetDate}
+                />
+                <div className="mt-4 p-3 bg-gray-50 dark:bg-slate-900/50 rounded-lg">
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    <strong className="text-gray-900 dark:text-gray-100">說明：</strong>
+                    灰色線表示依照現有儲蓄方式的預測，綠色線表示依照 LLM 規劃建議調整後的預測。
+                    黃色虛線表示目標金額。
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Notion Divider */}
+      {safePlan.assumptions.predictionData && safePlan.assumptions.predictionData.length > 0 && <NotionDivider />}
 
       {/* 詳細報告 - 卡片化設計 */}
       <div className="space-y-5">

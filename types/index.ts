@@ -42,6 +42,14 @@ export interface LLMPlan {
       reduction: number;
       daysSaved: number;
     }>;
+    predictionData?: {
+      goalId: string;
+      goalName: string;
+      currentWay: Array<{ date: string; amount: number }>; // 現有方式預測
+      optimizedWay: Array<{ date: string; amount: number }>; // LLM 規劃方式預測
+      targetAmount: number; // 目標金額
+      targetDate: string; // 目標日期
+    }[];
   };
   createdAt: Date;
 }

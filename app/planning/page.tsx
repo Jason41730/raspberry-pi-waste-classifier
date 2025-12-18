@@ -10,8 +10,9 @@ import { Skeleton, SkeletonCard, SkeletonText } from "@/components/ui/Skeleton";
 import EnhancedNotionReport from "@/components/planning/EnhancedNotionReport";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import ErrorAlert from "@/components/ui/ErrorAlert";
-import type { LLMPlan } from "@/types";
-import { TrendingUp, Loader2 } from "lucide-react";
+import type { LLMPlan, FinancialGoal } from "@/types";
+import { TrendingUp, Loader2, Target, Check } from "lucide-react";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function PlanningPage() {
   const router = useRouter();
@@ -20,13 +21,51 @@ export default function PlanningPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [goals, setGoals] = useState<FinancialGoal[]>([]);
+  const [selectedGoalIds, setSelectedGoalIds] = useState<Set<string>>(new Set());
+  const [isLoadingGoals, setIsLoadingGoals] = useState(true);
 
   useEffect(() => {
     // Session 檢查由 layout.tsx 處理
     if (session?.user?.id) {
       loadLatestPlan();
+      loadGoals();
     }
   }, [router, session]);
+
+  const loadGoals = async () => {
+    if (!session?.user?.id) return;
+    
+    setIsLoadingGoals(true);
+    try {
+      const response = await fetch("/api/goals", {
+        credentials: "include",
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setGoals(data);
+        // 預設選中所有目標
+        setSelectedGoalIds(new Set(data.map((g: FinancialGoal) => g.id)));
+      } else {
+        console.error("Failed to load goals");
+      }
+    } catch (err) {
+      console.error("Error loading goals:", err);
+    } finally {
+      setIsLoadingGoals(false);
+    }
+  };
+
+  const toggleGoalSelection = (goalId: string) => {
+    const newSelected = new Set(selectedGoalIds);
+    if (newSelected.has(goalId)) {
+      newSelected.delete(goalId);
+    } else {
+      newSelected.add(goalId);
+    }
+    setSelectedGoalIds(newSelected);
+  };
 
   const loadLatestPlan = async () => {
     if (!session?.user?.id) return;
@@ -70,6 +109,13 @@ export default function PlanningPage() {
     setIsLoading(true);
     setError(null);
 
+    // 檢查是否有選定的目標
+    if (selectedGoalIds.size === 0) {
+      setError("請至少選擇一個財務目標");
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const response = await fetch("/api/llm/plan", {
         method: "POST",
@@ -77,6 +123,9 @@ export default function PlanningPage() {
           "Content-Type": "application/json",
         },
         credentials: "include",
+        body: JSON.stringify({
+          goalIds: Array.from(selectedGoalIds),
+        }),
       });
 
       console.log('[Financial Planning] Response status:', response.status, response.statusText);
@@ -145,6 +194,76 @@ export default function PlanningPage() {
           </Card>
         )}
 
+        {/* Goal Selection */}
+        {!isLoadingGoals && goals.length > 0 && (
+          <Card>
+            <div className="mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2 flex items-center">
+                <Target className="w-5 h-5 mr-2" />
+                選擇要規劃的財務目標
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                選擇一個或多個目標，AI 將針對這些目標生成個人化的財務規劃建議
+              </p>
+            </div>
+            <div className="space-y-3">
+              {goals.map((goal) => {
+                const isSelected = selectedGoalIds.has(goal.id);
+                const progress = (goal.currentSavedAmount / goal.targetAmount) * 100;
+                const remaining = goal.targetAmount - goal.currentSavedAmount;
+                
+                return (
+                  <label
+                    key={goal.id}
+                    className={`flex items-start p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                      isSelected
+                        ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-400"
+                        : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleGoalSelection(goal.id)}
+                      className="mt-1 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                    <div className="ml-3 flex-1">
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="font-semibold text-gray-900 dark:text-gray-100">
+                          {goal.goalName}
+                        </h4>
+                        <span className="text-sm text-gray-500 dark:text-gray-400">
+                          {formatDate(goal.targetDate)}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-600 dark:text-gray-400">
+                            目標金額：{formatCurrency(goal.targetAmount)}
+                          </span>
+                          <span className="text-gray-600 dark:text-gray-400">
+                            進度：{progress.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                          <div
+                            className="bg-blue-600 h-2 rounded-full transition-all"
+                            style={{ width: `${Math.min(progress, 100)}%` }}
+                          />
+                        </div>
+                        <div className="text-sm text-gray-500 dark:text-gray-400">
+                          目前儲蓄：{formatCurrency(goal.currentSavedAmount)} / 
+                          還需：{formatCurrency(remaining)}
+                        </div>
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </Card>
+        )}
+
         {/* Generate Plan Button */}
         <Card>
           <div className="flex items-center justify-between">
@@ -153,12 +272,17 @@ export default function PlanningPage() {
                 生成財務規劃建議
               </h3>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                基於您的記帳記錄和財務目標，AI 將為您生成個人化的財務規劃建議
+                基於您的記帳記錄和選定的財務目標，AI 將為您生成個人化的財務規劃建議
+                {selectedGoalIds.size > 0 && (
+                  <span className="ml-2 text-blue-600 dark:text-blue-400">
+                    （已選擇 {selectedGoalIds.size} 個目標）
+                  </span>
+                )}
               </p>
             </div>
             <Button
               onClick={handleGeneratePlan}
-              disabled={isLoading}
+              disabled={isLoading || selectedGoalIds.size === 0}
               className="min-w-[150px]"
             >
               {isLoading ? (
