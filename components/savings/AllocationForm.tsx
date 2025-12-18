@@ -12,6 +12,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import Slider from "@/components/ui/Slider";
 import Card from "@/components/ui/Card";
 import { Plus, Trash2, Target, DollarSign } from "lucide-react";
 import type { FinancialGoal } from "@/types";
@@ -20,7 +21,7 @@ const allocationSchema = z.object({
   allocations: z.array(
     z.object({
       goalId: z.string().min(1, "請選擇目標"),
-      amount: z.number().min(1, "分配金額必須大於 0"),
+      amount: z.number().min(0, "分配金額不能為負數"),
     })
   ).min(1, "至少需要一個分配項目"),
 });
@@ -47,6 +48,7 @@ export default function AllocationForm({
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
     reset,
   } = useForm<AllocationForm>({
@@ -162,24 +164,70 @@ export default function AllocationForm({
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       分配金額
                     </label>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="100"
-                      {...register(`allocations.${index}.amount`, {
-                        valueAsNumber: true,
-                        min: { value: 1, message: "金額必須大於 0" },
-                        max: {
-                          value: remaining,
-                          message: `不能超過目標剩餘金額 (NT$ ${remaining.toLocaleString()})`,
-                        },
-                      })}
-                      placeholder="輸入金額"
-                      className="w-full"
-                    />
+                    {goal ? (
+                      <div className="space-y-3">
+                        {/* 滑桿 */}
+                        <div>
+                          <Slider
+                            value={watchedAllocations[index]?.amount || 0}
+                            onChange={(value) => {
+                              setValue(`allocations.${index}.amount`, value, {
+                                shouldValidate: true,
+                                shouldDirty: true,
+                              });
+                            }}
+                            min={0}
+                            max={Math.min(remaining, unallocatedSavings)}
+                            step={Math.max(100, Math.floor(Math.min(remaining, unallocatedSavings) / 100))}
+                            disabled={!goal}
+                            className="mb-2"
+                          />
+                          <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                            <span>NT$ 0</span>
+                            <span className="font-medium text-blue-600 dark:text-blue-400">
+                              NT$ {Math.min(remaining, unallocatedSavings).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                        {/* 輸入框 */}
+                        <Input
+                          type="number"
+                          min="0"
+                          step="100"
+                          {...register(`allocations.${index}.amount`, {
+                            valueAsNumber: true,
+                            min: { value: 0, message: "金額不能為負數" },
+                            max: {
+                              value: Math.min(remaining, unallocatedSavings),
+                              message: `不能超過目標剩餘金額或未分配儲蓄`,
+                            },
+                          })}
+                          placeholder="輸入金額"
+                          className="w-full"
+                        />
+                      </div>
+                    ) : (
+                      <Input
+                        type="number"
+                        min="0"
+                        step="100"
+                        {...register(`allocations.${index}.amount`, {
+                          valueAsNumber: true,
+                          min: { value: 0, message: "金額不能為負數" },
+                        })}
+                        placeholder="請先選擇目標"
+                        className="w-full"
+                        disabled
+                      />
+                    )}
                     {errors.allocations?.[index]?.amount && (
                       <p className="text-xs text-red-500 mt-1">
                         {errors.allocations[index]?.amount?.message}
+                      </p>
+                    )}
+                    {goal && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        可分配上限: NT$ {Math.min(remaining, unallocatedSavings).toLocaleString()}
                       </p>
                     )}
                   </div>
