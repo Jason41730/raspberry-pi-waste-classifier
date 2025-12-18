@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
-import { goalsStorage } from "@/lib/storage";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
@@ -48,35 +47,81 @@ export default function GoalsPage() {
     }
   }, [router, session]);
 
-  const loadGoals = () => {
-    if (session?.user?.id) {
-      const userGoals = goalsStorage.getAll(session.user.id);
-      setGoals(userGoals);
+  const loadGoals = async () => {
+    if (!session?.user?.id) return;
+    
+    try {
+      const response = await fetch("/api/goals", {
+        credentials: "include",
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setGoals(data);
+      } else {
+        console.error("Failed to load goals:", response.statusText);
+      }
+    } catch (error) {
+      console.error("Error loading goals:", error);
     }
   };
 
-  const onSubmit = (data: GoalForm) => {
+  const onSubmit = async (data: GoalForm) => {
     if (!session?.user?.id) return;
 
-    if (editingGoal) {
-      goalsStorage.update(editingGoal.id, {
-        ...data,
-        targetDate: new Date(data.targetDate),
-      });
-    } else {
-      goalsStorage.create({
-        userId: session.user.id,
-        goalName: data.goalName,
-        targetAmount: data.targetAmount,
-        currentSavedAmount: data.currentSavedAmount,
-        targetDate: new Date(data.targetDate),
-      });
-    }
+    try {
+      if (editingGoal) {
+        // 更新目標
+        const response = await fetch(`/api/goals/${editingGoal.id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            goalName: data.goalName,
+            targetAmount: data.targetAmount,
+            currentSavedAmount: data.currentSavedAmount,
+            targetDate: data.targetDate,
+          }),
+        });
 
-    reset();
-    setIsModalOpen(false);
-    setEditingGoal(null);
-    loadGoals();
+        if (!response.ok) {
+          const error = await response.json();
+          alert(error.error || "更新目標失敗");
+          return;
+        }
+      } else {
+        // 新增目標
+        const response = await fetch("/api/goals", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            goalName: data.goalName,
+            targetAmount: data.targetAmount,
+            currentSavedAmount: data.currentSavedAmount,
+            targetDate: data.targetDate,
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          alert(error.error || "新增目標失敗");
+          return;
+        }
+      }
+
+      reset();
+      setIsModalOpen(false);
+      setEditingGoal(null);
+      await loadGoals();
+    } catch (error) {
+      console.error("Error saving goal:", error);
+      alert("儲存目標時發生錯誤，請稍後再試");
+    }
   };
 
   const handleEdit = (goal: FinancialGoal) => {
@@ -90,10 +135,24 @@ export default function GoalsPage() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm("確定要刪除此目標嗎？")) {
-      goalsStorage.delete(id);
-      loadGoals();
+  const handleDelete = async (id: string) => {
+    if (!confirm("確定要刪除此目標嗎？")) return;
+
+    try {
+      const response = await fetch(`/api/goals/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (response.ok) {
+        await loadGoals();
+      } else {
+        const error = await response.json();
+        alert(error.error || "刪除目標失敗");
+      }
+    } catch (error) {
+      console.error("Error deleting goal:", error);
+      alert("刪除目標時發生錯誤，請稍後再試");
     }
   };
 

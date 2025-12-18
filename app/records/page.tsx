@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
 import { fetchRecords, createRecord, updateRecord, deleteRecord } from "@/lib/apiClient";
-import { goalsStorage } from "@/lib/storage";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
@@ -72,10 +71,20 @@ export default function RecordsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
-  const loadGoals = () => {
-    if (session?.user?.id) {
-      const userGoals = goalsStorage.getAll(session.user.id);
-      setGoals(userGoals);
+  const loadGoals = async () => {
+    if (!session?.user?.id) return;
+    
+    try {
+      const response = await fetch("/api/goals", {
+        credentials: "include",
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setGoals(data);
+      }
+    } catch (error) {
+      console.error("Error loading goals:", error);
     }
   };
 
@@ -120,10 +129,21 @@ export default function RecordsPage() {
         if (data.type === "income" && data.goalId) {
           const goal = goals.find((g) => g.id === data.goalId);
           if (goal) {
-            goalsStorage.update(goal.id, {
-              currentSavedAmount: goal.currentSavedAmount + data.amount,
-            });
-            loadGoals();
+            try {
+              await fetch(`/api/goals/${goal.id}`, {
+                method: "PUT",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                  currentSavedAmount: goal.currentSavedAmount + data.amount,
+                }),
+              });
+              await loadGoals();
+            } catch (error) {
+              console.error("Error updating goal:", error);
+            }
           }
         }
       }

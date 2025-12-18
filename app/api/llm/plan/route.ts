@@ -60,18 +60,37 @@ export async function POST(request: NextRequest) {
     const allGoals: FinancialGoal[] = [];
     for (const uid of relatedUserIds) {
       const goals = await getFinancialGoals(uid);
+      console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
       allGoals.push(...goals);
     }
     
     // 去重（如果有多個相關用戶有相同目標）
     const goalsMap = new Map<string, FinancialGoal>();
     allGoals.forEach(goal => {
-      const key = `${goal.goalName}-${goal.targetAmount}-${goal.targetDate.getTime()}`;
+      const targetDate = goal.targetDate instanceof Date 
+        ? goal.targetDate.getTime() 
+        : new Date(goal.targetDate).getTime();
+      const key = `${goal.goalName}-${goal.targetAmount}-${targetDate}`;
       if (!goalsMap.has(key)) {
         goalsMap.set(key, goal);
       }
     });
     const goals = Array.from(goalsMap.values());
+    
+    // 調試日誌
+    console.log('[Financial Planning API] Debug info:', {
+      userId,
+      relatedUserIds,
+      totalGoalsFound: allGoals.length,
+      uniqueGoalsCount: goals.length,
+      recordsCount: allRecords.length,
+      goalDetails: goals.map(g => ({
+        id: g.id,
+        name: g.goalName,
+        targetAmount: g.targetAmount,
+        currentSaved: g.currentSavedAmount,
+      })),
+    });
 
     // 生成財務規劃
     const plan = await generateFinancialPlan(userId, allRecords, goals);
