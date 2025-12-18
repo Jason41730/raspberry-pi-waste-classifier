@@ -15,7 +15,7 @@ import { updateFinancialGoal, deleteFinancialGoal } from '@/lib/goalsDb';
  */
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -27,7 +27,7 @@ export async function PUT(
     }
 
     const userId = session.user.id;
-    const goalId = params.id;
+    const { id: goalId } = await params;
     const body = await request.json();
     
     const { goalName, targetAmount, currentSavedAmount, targetDate } = body;
@@ -82,7 +82,7 @@ export async function PUT(
  */
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -94,7 +94,7 @@ export async function DELETE(
     }
 
     const userId = session.user.id;
-    const goalId = params.id;
+    const { id: goalId } = await params;
 
     const success = await deleteFinancialGoal(goalId, userId);
 

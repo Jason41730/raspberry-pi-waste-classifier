@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "check-params": "tsx scripts/check-params.ts",
     "postinstall": "echo 'Dependencies installed successfully'"
   },
   "keywords": [],
@@ -42,6 +43,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^2.4.6"
+    "@types/bcryptjs": "^2.4.6",
+    "tsx": "^4.19.2"
   }
 }

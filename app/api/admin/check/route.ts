@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { isAdmin } from '@/lib/admin';
+import { getLineUserIdByWebUserId } from '@/lib/userMapping';
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,13 +20,30 @@ export async function GET(request: NextRequest) {
     }
 
     // 取得 LINE user_id（從 session 或透過 userMapping 查詢）
-    const lineUserId = (session.user as any).lineUserId;
+    let lineUserId = (session.user as any).lineUserId;
     
+    if (!lineUserId) {
+      // 嘗試從 userMapping 查詢
+      lineUserId = await getLineUserIdByWebUserId(session.user.id);
+    }
+
+    // Debug log
+    console.log('Admin check:', {
+      webUserId: session.user.id,
+      lineUserId: lineUserId,
+      adminIds: process.env.ADMIN_USER_IDS,
+      isAdmin: lineUserId ? isAdmin(lineUserId) : false,
+    });
+
     if (!lineUserId) {
       return NextResponse.json({
         isAdmin: false,
         error: 'No LINE user_id found. Please login with LINE first.',
         userId: session.user.id,
+        debug: {
+          webUserId: session.user.id,
+          adminIds: process.env.ADMIN_USER_IDS,
+        }
       });
     }
 
