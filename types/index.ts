@@ -59,3 +59,16 @@ export interface LLMPlan {
   }>; // 已達成的目標（如果有的話）
   createdAt: Date;
 }
+
+export interface SavingsSummary {
+  totalSavings: number;
+  allocatedSavings: number;
+  unallocatedSavings: number;
+  goals: Array<{
+    id: string;
+    goalName: string;
+    allocatedAmount: number;
+    targetAmount: number;
+    progress: number;
+  }>;
+}
