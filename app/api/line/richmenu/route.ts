@@ -21,7 +21,10 @@ export async function POST(request: NextRequest) {
   try {
     // 獲取網頁版 URL（從環境變數或請求參數）
     const body = await request.json().catch(() => ({}));
-    const webUrl = body.webUrl || process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com';
+    const webUrl = body.webUrl || process.env.NEXT_PUBLIC_BASE_URL || 'https://planova-smart-financial-planner.vercel.app';
+    
+    // 檢查是否有上傳圖片 URL
+    const imageUrl = body.imageUrl;
 
     // 定義 Rich Menu 結構（2x2 布局，2500 × 1686 像素）
     const richMenu = {
@@ -92,9 +95,22 @@ export async function POST(request: NextRequest) {
     const richMenuId = await client.createRichMenu(richMenu);
     console.log('[Rich Menu] Created:', richMenuId);
 
-    // 生成圖片
-    const imageBuffer = await generateRichMenuImage();
-    console.log('[Rich Menu] Image generated:', imageBuffer.length, 'bytes');
+    // 處理圖片：如果有提供 imageUrl，從 URL 下載；否則自動生成
+    let imageBuffer: Buffer;
+    if (imageUrl) {
+      console.log('[Rich Menu] Loading image from URL:', imageUrl);
+      const response = await fetch(imageUrl);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch image: ${response.status}`);
+      }
+      const arrayBuffer = await response.arrayBuffer();
+      imageBuffer = Buffer.from(arrayBuffer);
+      console.log('[Rich Menu] Image loaded from URL:', imageBuffer.length, 'bytes');
+    } else {
+      // 生成圖片
+      imageBuffer = await generateRichMenuImage();
+      console.log('[Rich Menu] Image generated:', imageBuffer.length, 'bytes');
+    }
 
     // 上傳圖片
     await client.setRichMenuImage(richMenuId, imageBuffer, 'image/png');
