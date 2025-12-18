@@ -6,9 +6,7 @@
 
 import type { AccountRecord } from './accountDb';
 import type { FinancialGoal } from '@/types';
-
-// 預設圖片 URL（如果記錄沒有圖片）
-const DEFAULT_IMAGE_URL = 'https://res.cloudinary.com/demo/image/upload/sample.jpg';
+import { getRecordImageUrl, getGoalImageUrl } from './lineCarouselImages';
 
 /**
  * 取得網頁版基礎 URL
@@ -64,8 +62,12 @@ export function createRecordsCarousel(
     // 文字：類別 | 日期（最多 120 字元）
     const text = `${categoryText} | ${dateText}`.slice(0, 120);
 
-    // 圖片：使用記錄的圖片或預設圖片
-    const thumbnailImageUrl = record.imageUrl || DEFAULT_IMAGE_URL;
+    // 圖片：使用記錄的圖片或根據類別/類型生成 Emoji 圖片
+    const thumbnailImageUrl = getRecordImageUrl({
+      type: record.type,
+      category: record.category || undefined,
+      imageUrl: record.imageUrl || undefined,
+    });
 
     // 按鈕動作
     const actions = [
@@ -130,8 +132,11 @@ export function createGoalsCarousel(
     const targetDateText = formatDate(goal.targetDate);
     const text = `進度 ${progressText} | ${currentAmountText}/${targetAmountText} | ${targetDateText}`.slice(0, 120);
 
-    // 使用預設圖片（未來可以根據進度顯示不同圖片）
-    const thumbnailImageUrl = DEFAULT_IMAGE_URL;
+    // 根據進度生成合適的圖片
+    const thumbnailImageUrl = getGoalImageUrl({
+      progress,
+      goalName: goal.goalName,
+    });
 
     // 按鈕動作
     const actions = [
