@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Receipt, Target, TrendingUp } from "lucide-react";
+import { LayoutDashboard, Receipt, Target, TrendingUp, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navigation = [
   { name: "儀表板", href: "/dashboard", icon: LayoutDashboard },
   { name: "記帳", href: "/records", icon: Receipt },
   { name: "目標", href: "/goals", icon: Target },
+  { name: "儲蓄分配", href: "/savings", icon: Wallet },
   { name: "財務規劃", href: "/planning", icon: TrendingUp },
 ];
 
