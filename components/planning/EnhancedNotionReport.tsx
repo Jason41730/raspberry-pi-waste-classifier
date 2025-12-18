@@ -441,12 +441,17 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
     const flushList = (cardColorScheme?: { bg: string; border: string; icon: string; accent: string }) => {
       if (currentList.length > 0) {
-        // 流暢的列表樣式 - 減少卡片感，更活潑
+        // 使用卡片顏色或預設藍色
+        const triangleColor = cardColorScheme?.icon || 'text-planova-cadetBlue dark:text-planova-cadetBlueLight';
+        // 卡片化列表 - 增加層次感
         elements.push(
-          <ul
-            key={`list-${elements.length}`}
-            className="space-y-3 ml-4 mb-5 list-none"
+          <div
+            key={`list-card-${elements.length}`}
+            className="bg-gray-50/80 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-blue-300 dark:border-blue-600 mb-4 shadow-sm hover:shadow-md transition-all duration-200"
           >
+            <ul
+              className="space-y-3 ml-4 list-none"
+            >
             {currentList.map((item, i) => {
               let itemText = item.trim();
               // 自動標記關鍵詞（作為 LLM 標記的補充）
@@ -455,7 +460,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
               // 使用卡片顏色或預設藍色
               const triangleColor = cardColorScheme?.icon || 'text-planova-cadetBlue dark:text-planova-cadetBlueLight';
               return (
-                <li key={i} className="flex items-start space-x-3 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] group pl-3 pr-2 hover:bg-gray-50/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-200 py-2 -ml-3">
+                <li key={i} className="flex items-start space-x-3 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] group">
                   <span className={`${triangleColor} mt-1.5 flex-shrink-0 font-bold text-lg group-hover:scale-125 group-hover:translate-x-0.5 transition-transform`}>▸</span>
                   <span className="flex-1">
                     {parts.map((part, j) => {
@@ -487,7 +492,8 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                 </li>
               );
             })}
-          </ul>
+            </ul>
+          </div>
         );
         currentList = [];
         inList = false;
@@ -504,12 +510,13 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         // 支持：**粗體**、`代碼`、==螢光筆標記==
         const parts = paragraphText.split(/(\*\*.*?\*\*|`.*?`|==.*?==)/g);
         
-        // 流暢的段落樣式 - 減少卡片感，更自然活潑
+        // 卡片化段落 - 增加層次感
         elements.push(
-          <p
-            key={`p-${elements.length}`}
-            className="text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] mb-6 pl-3 border-l-3 border-transparent hover:border-planova-cadetBlue/40 dark:hover:border-planova-cadetBlueLight/40 transition-all duration-200 hover:bg-gray-50/30 dark:hover:bg-slate-800/20 rounded-r-lg py-2 -ml-3 pl-3"
+          <div
+            key={`p-card-${elements.length}`}
+            className="bg-gray-50/80 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-gray-300 dark:border-slate-600 hover:bg-gray-100/80 dark:hover:bg-slate-900/70 transition-all duration-200 mb-4 shadow-sm hover:shadow-md"
           >
+            <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-[15px]">
             {parts.map((part, i) => {
               if (part.startsWith('**') && part.endsWith('**')) {
                 return (
@@ -535,7 +542,8 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
               }
               return <span key={i}>{part}</span>;
             })}
-          </p>
+            </p>
+          </div>
         );
         currentParagraph = [];
       }
