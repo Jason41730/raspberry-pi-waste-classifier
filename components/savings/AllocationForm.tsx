@@ -168,20 +168,34 @@ export default function AllocationForm({
                       <div className="space-y-3">
                         {/* 滑桿 */}
                         <div>
-                          <Slider
-                            value={watchedAllocations[index]?.amount || 0}
-                            onChange={(value) => {
-                              setValue(`allocations.${index}.amount`, value, {
-                                shouldValidate: true,
-                                shouldDirty: true,
-                              });
-                            }}
-                            min={0}
-                            max={Math.min(remaining, unallocatedSavings)}
-                            step={Math.max(100, Math.floor(Math.min(remaining, unallocatedSavings) / 100))}
-                            disabled={!goal}
-                            className="mb-2"
-                          />
+                          {(() => {
+                            const maxAmount = Math.min(remaining, unallocatedSavings);
+                            const currentAmount = watchedAllocations[index]?.amount || 0;
+                            // step 計算：根據 maxAmount 動態調整，但不能大於 maxAmount
+                            // 如果 maxAmount >= 1000，step = 100
+                            // 如果 maxAmount < 1000，step = maxAmount / 20（至少 1）
+                            const stepAmount = maxAmount > 0 
+                              ? Math.min(maxAmount, Math.max(1, maxAmount >= 1000 ? 100 : Math.floor(maxAmount / 20)))
+                              : 1;
+                            
+                            return (
+                              <Slider
+                                value={Math.max(0, Math.min(currentAmount, maxAmount))}
+                                onChange={(value) => {
+                                  const clampedValue = Math.max(0, Math.min(value, maxAmount));
+                                  setValue(`allocations.${index}.amount`, clampedValue, {
+                                    shouldValidate: true,
+                                    shouldDirty: true,
+                                  });
+                                }}
+                                min={0}
+                                max={maxAmount}
+                                step={stepAmount}
+                                disabled={!goal || maxAmount <= 0}
+                                className="mb-2"
+                              />
+                            );
+                          })()}
                           <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                             <span>NT$ 0</span>
                             <span className="font-medium text-blue-600 dark:text-blue-400">

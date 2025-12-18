@@ -32,7 +32,9 @@ export default function Slider({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = parseFloat(e.target.value);
-    onChange(newValue);
+    if (!isNaN(newValue)) {
+      onChange(newValue);
+    }
   };
 
   return (
@@ -42,9 +44,9 @@ export default function Slider({
         min={min}
         max={max}
         step={step}
-        value={value}
+        value={Math.max(min, Math.min(max, value))}
         onChange={handleChange}
-        disabled={disabled}
+        disabled={disabled || max <= min}
         className={cn(
           "w-full h-2 bg-gray-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer",
           "accent-blue-600 dark:accent-blue-500",
