@@ -182,6 +182,32 @@ export async function unbindUserMapping(
   return result.modifiedCount > 0;
 }
 
+/**
+ * 從 LINE user_id 取得對應的 web_user_id，如果不存在則建立映射
+ * 
+ * 此函數用於 LINE Bot 處理訊息時，確保能找到對應的資料庫記錄。
+ * 如果用戶還沒有 web 帳號，會使用 line_user_id 作為 userId。
+ * 
+ * @param lineUserId - LINE user_id
+ * @returns 可用於查詢資料庫的 userId（web_user_id 或 line_user_id）
+ */
+export async function getWebUserIdFromLine(lineUserId: string): Promise<string> {
+  // 先查詢現有映射
+  const webUserId = await getWebUserIdByLineUserId(lineUserId);
+  
+  if (webUserId) {
+    // 如果已有映射，返回 web_user_id
+    return webUserId;
+  }
+  
+  // 如果沒有映射，建立新映射（使用 line_user_id 作為 userId）
+  // 這樣 LINE 用戶即使沒有 web 帳號也能使用 Bot
+  await upsertUserMapping(undefined, lineUserId);
+  
+  // 返回 line_user_id（作為 userId 使用）
+  return lineUserId;
+}
+
 
 
 

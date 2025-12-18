@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Client, validateSignature, WebhookEvent } from '@line/bot-sdk';
 import { chat } from '@/lib/expenseAgent';
+import { getWebUserIdFromLine } from '@/lib/userMapping';
+import { getAccountRecords } from '@/lib/accountDb';
+import { getFinancialGoals } from '@/lib/goalsDb';
+import { deleteAccountRecord } from '@/lib/accountDb';
+import { createRecordsCarousel, createGoalsCarousel } from '@/lib/lineCarousel';
 import crypto from 'crypto';
 
 // LINE Bot 設定 (Messaging API)
@@ -81,24 +86,80 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
+      // 處理 Postback 事件（按鈕點擊）
+      if (event.type === 'postback') {
+        const lineUserId = event.source.userId;
+        const postbackData = event.postback.data;
+
+        if (!lineUserId) {
+          console.error('Missing user ID in postback event');
+          continue;
+        }
+
+        try {
+          // 解析 postback data（格式：action=delete&type=record&id=xxx）
+          const params = new URLSearchParams(postbackData);
+          const action = params.get('action');
+          const type = params.get('type');
+          const id = params.get('id');
+
+          if (action === 'delete' && type === 'record' && id) {
+            // 取得對應的 web_user_id
+            const userId = await getWebUserIdFromLine(lineUserId);
+            
+            // 刪除記錄
+            const deleted = await deleteAccountRecord(id, userId);
+            
+            if (deleted) {
+              await client.replyMessage(event.replyToken, {
+                type: 'text',
+                text: '✅ 記錄已刪除',
+              });
+            } else {
+              await client.replyMessage(event.replyToken, {
+                type: 'text',
+                text: '❌ 刪除失敗，記錄不存在或無權限',
+              });
+            }
+          } else {
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: '❌ 無效的操作',
+            });
+          }
+        } catch (error) {
+          console.error('Error processing postback:', error);
+          try {
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: '❌ 處理操作時發生錯誤',
+            });
+          } catch (replyError) {
+            console.error('Failed to send error reply:', replyError);
+          }
+        }
+        continue;
+      }
+
       // 處理文字訊息
       if (event.type === 'message' && event.message.type === 'text') {
-        const userId = event.source.userId;
+        const lineUserId = event.source.userId;
         const userText = event.message.text;
 
-        if (!userId) {
+        if (!lineUserId) {
           console.error('Missing user ID');
           continue;
         }
 
         try {
-          console.log('Processing message:', { userId, userText });
+          console.log('Processing message:', { lineUserId, userText });
+          
+          // 取得對應的 web_user_id（用於查詢資料庫）
+          const userId = await getWebUserIdFromLine(lineUserId);
           
           // 處理 Rich Menu 觸發的快捷訊息
-          let replyText: string;
-          
           if (userText === '記帳') {
-            replyText = `📝 記帳功能
+            const replyText = `📝 記帳功能
 
 請直接告訴我您的收支記錄，例如：
 • 「午餐 150 元」
@@ -106,11 +167,81 @@ export async function POST(request: NextRequest) {
 • 「收入 5000 元」
 
 我會自動幫您記錄！`;
-          } else if (userText === '查詢記錄') {
-            // 使用 expense agent 查詢記錄
-            replyText = await chat('查詢最近的記錄', userId);
+
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: replyText,
+            });
+          } else if (userText === '查詢記錄' || userText === '查看記錄') {
+            // 查詢最近 10 筆記錄
+            const records = await getAccountRecords(userId, {
+              limit: 10,
+            });
+
+            if (records.length === 0) {
+              await client.replyMessage(event.replyToken, {
+                type: 'text',
+                text: '📭 目前還沒有任何記帳記錄\n\n試試看告訴我您的支出或收入吧！',
+              });
+            } else {
+              // 建立 Carousel 訊息
+              const carousel = createRecordsCarousel(records, userId);
+              
+              try {
+                await client.replyMessage(event.replyToken, carousel);
+              } catch (carouselError) {
+                console.error('Error sending carousel, falling back to text:', carouselError);
+                // 如果 Carousel 失敗，回退到文字訊息
+                const recordsText = records
+                  .slice(0, 5)
+                  .map((r, i) => {
+                    const typeLabel = r.type === 'expense' ? '支出' : '收入';
+                    return `${i + 1}. ${typeLabel} ${r.amount} 元 - ${r.category || '未分類'} (${r.date})`;
+                  })
+                  .join('\n');
+                
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: `📊 您的記帳記錄（最近 ${records.length} 筆）：\n\n${recordsText}\n\n點擊下方「開啟網頁版」查看完整記錄`,
+                });
+              }
+            }
+          } else if (userText === '查看目標' || userText === '我的目標' || userText === '目標列表') {
+            // 查詢所有財務目標
+            const goals = await getFinancialGoals(userId);
+
+            if (goals.length === 0) {
+              await client.replyMessage(event.replyToken, {
+                type: 'text',
+                text: '🎯 目前還沒有設定任何財務目標\n\n點擊下方「開啟網頁版」來設定您的第一個目標吧！',
+              });
+            } else {
+              // 建立 Carousel 訊息
+              const carousel = createGoalsCarousel(goals, userId);
+              
+              try {
+                await client.replyMessage(event.replyToken, carousel);
+              } catch (carouselError) {
+                console.error('Error sending carousel, falling back to text:', carouselError);
+                // 如果 Carousel 失敗，回退到文字訊息
+                const goalsText = goals
+                  .slice(0, 5)
+                  .map((g, i) => {
+                    const progress = g.targetAmount > 0 
+                      ? Math.round((g.currentSavedAmount / g.targetAmount) * 100) 
+                      : 0;
+                    return `${i + 1}. ${g.goalName} - ${progress}% (${g.currentSavedAmount}/${g.targetAmount})`;
+                  })
+                  .join('\n');
+                
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: `🎯 您的財務目標（共 ${goals.length} 個）：\n\n${goalsText}\n\n點擊下方「開啟網頁版」查看完整目標`,
+                });
+              }
+            }
           } else if (userText === '設定目標') {
-            replyText = `🎯 設定財務目標
+            const replyText = `🎯 設定財務目標
 
 您可以：
 1. 點擊下方「開啟網頁版」按鈕，在網頁上設定目標
@@ -119,33 +250,23 @@ export async function POST(request: NextRequest) {
    • 「目標：6 個月存 5 萬元」
 
 我會幫您記錄並追蹤進度！`;
+
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: replyText,
+            });
           } else {
             // 其他訊息使用 expense agent 處理
-            replyText = await chat(userText, userId);
+            const replyText = await chat(userText, lineUserId);
+            
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: replyText,
+            });
           }
-          
-          console.log('Generated reply:', replyText);
-
-          // 回覆訊息
-          await client.replyMessage(event.replyToken, {
-            type: 'text',
-            text: replyText,
-          });
         } catch (error) {
           console.error('Error processing message:', error);
           console.error('Error details:', JSON.stringify(error, null, 2));
-          
-          // 判斷錯誤類型，提供更友善的錯誤訊息
-          let errorMessage = '未知錯誤';
-          if (error instanceof Error) {
-            if (error.message.includes('bad auth') || error.message.includes('authentication failed')) {
-              errorMessage = '資料庫連線問題，請檢查 MONGODB_URI 環境變數';
-            } else if (error.message.includes('MongoServerError')) {
-              errorMessage = '資料庫連線失敗';
-            } else {
-              errorMessage = error.message;
-            }
-          }
           
           // 回覆錯誤訊息（不顯示技術細節給使用者）
           try {
