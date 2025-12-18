@@ -72,17 +72,11 @@ export async function POST(request: NextRequest) {
     allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
     // 從 MongoDB 讀取財務目標（查詢所有相關 user_id 的目標）
-    // 使用與記帳 API 相同的查詢模式
+    // 使用與目標 API 完全相同的查詢模式
     const allGoals: FinancialGoal[] = [];
     for (const uid of relatedUserIds) {
-      try {
-        const goals = await getFinancialGoals(uid);
-        allGoals.push(...goals);
-      } catch (error) {
-        // 如果查詢失敗，記錄錯誤但繼續查詢其他用戶
-        console.error(`[Financial Planning] Error querying goals for ${uid}:`, error);
-        // 不中斷，繼續查詢其他用戶的目標
-      }
+      const goals = await getFinancialGoals(uid);
+      allGoals.push(...goals);
     }
     
     // 去重（如果有多個相關用戶有相同目標）
