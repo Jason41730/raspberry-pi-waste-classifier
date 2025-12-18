@@ -13,7 +13,7 @@ import { generateFinancialPlan } from '@/lib/planGenerator';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
 import { getRelatedUserIds } from '@/lib/userMapping';
 import { ObjectId } from 'mongodb';
-import type { LLMPlan } from '@/types';
+import type { LLMPlan, FinancialGoal } from '@/types';
 
 /**
  * POST /api/llm/plan
@@ -56,8 +56,22 @@ export async function POST(request: NextRequest) {
     // 排序（由新到舊）
     allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
-    // 從 MongoDB 讀取財務目標（使用主要 user_id）
-    const goals = await getFinancialGoals(userId);
+    // 從 MongoDB 讀取財務目標（查詢所有相關 user_id 的目標）
+    const allGoals: FinancialGoal[] = [];
+    for (const uid of relatedUserIds) {
+      const goals = await getFinancialGoals(uid);
+      allGoals.push(...goals);
+    }
+    
+    // 去重（如果有多個相關用戶有相同目標）
+    const goalsMap = new Map<string, FinancialGoal>();
+    allGoals.forEach(goal => {
+      const key = `${goal.goalName}-${goal.targetAmount}-${goal.targetDate.getTime()}`;
+      if (!goalsMap.has(key)) {
+        goalsMap.set(key, goal);
+      }
+    });
+    const goals = Array.from(goalsMap.values());
 
     // 生成財務規劃
     const plan = await generateFinancialPlan(userId, allRecords, goals);
