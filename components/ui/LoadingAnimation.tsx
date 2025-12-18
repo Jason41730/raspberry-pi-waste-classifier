@@ -6,12 +6,47 @@
 "use client";
 
 import { Sparkles, TrendingUp, Calculator, Lightbulb } from "lucide-react";
+import { useMemo } from "react";
 
 interface LoadingAnimationProps {
   message?: string;
 }
 
-export default function LoadingAnimation({ message = "AI 正在分析您的財務狀況..." }: LoadingAnimationProps) {
+// 有趣的主訊息選項
+const mainMessages = [
+  "正在為您調配財務魔法...",
+  "AI 大廚正在為您準備理財大餐...",
+  "數字正在鍋子裡翻滾中...",
+  "正在為您的錢包把脈...",
+  "財務規劃正在烤箱裡加熱中...",
+  "AI 正在為您精心調製理財配方...",
+  "正在為您計算最完美的財務藍圖...",
+  "您的財務報告正在路上...",
+  "正在為您整理財務拼圖...",
+  "AI 正在為您打造專屬理財方案...",
+];
+
+// 有趣的副標題選項
+const subMessages = [
+  "再等一下下就好～",
+  "馬上就出爐了！",
+  "正在最後調味中...",
+  "快好了，別急～",
+  "再給 AI 一點時間施展魔法...",
+  "正在為您精心準備中...",
+  "就快完成了！",
+  "正在為您打包最棒的建議...",
+];
+
+export default function LoadingAnimation({ message }: LoadingAnimationProps) {
+  // 隨機選擇訊息（使用 useMemo 確保每次組件載入時只選擇一次）
+  const randomMainMessage = useMemo(() => {
+    return message || mainMessages[Math.floor(Math.random() * mainMessages.length)];
+  }, [message]);
+
+  const randomSubMessage = useMemo(() => {
+    return subMessages[Math.floor(Math.random() * subMessages.length)];
+  }, []);
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4">
       {/* 主要動畫 */}
@@ -44,7 +79,7 @@ export default function LoadingAnimation({ message = "AI 正在分析您的財�
       {/* 文字提示 */}
       <div className="text-center space-y-2">
         <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-          {message}
+          {randomMainMessage}
         </p>
         <div className="flex items-center justify-center space-x-1">
           <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0s' }} />
@@ -52,7 +87,7 @@ export default function LoadingAnimation({ message = "AI 正在分析您的財�
           <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }} />
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-4">
-          這可能需要 10-30 秒，請稍候...
+          {randomSubMessage}
         </p>
       </div>
     </div>

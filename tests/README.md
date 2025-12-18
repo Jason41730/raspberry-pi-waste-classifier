@@ -23,16 +23,35 @@ npm run test:ui
 
 ## 測試檔案
 
+### 主要功能測試
+- `MAIN_FEATURES.test.ts` - **主要功能測試**（✅ 可執行，純函數測試）
+  - LINE Bot Carousel 訊息生成
+  - 螢光筆效果提取
+  - 關鍵數字提取
+  - Postback 事件處理
+  - 文字訊息指令識別
+  - 用戶 ID 格式驗證
+  - Carousel 按鈕動作
+
+### 詳細功能測試
+- `lineCarousel.test.ts` - LINE Bot Carousel 功能測試（✅ 可執行）
+- `notionReport.test.ts` - Notion 風格報告功能測試（✅ 可執行）
+- `webhook.test.ts` - LINE Webhook 功能測試（✅ 可執行）
+- `userMapping.test.ts` - 使用者對應測試（✅ 可執行，格式驗證）
 - `admin.test.ts` - 管理員權限測試（✅ 可執行）
 - `api.test.ts` - API 端點測試（⚠️ 需要 session mock）
-- `userMapping.test.ts` - 使用者對應測試（⚠️ 需要 MongoDB）
 - `accountDb.test.ts` - 記帳資料庫測試（⚠️ 需要 MongoDB）
 - `expenseAgent.test.ts` - LINE Bot 記帳助理測試（⚠️ 需要 OpenAI API）
 
 ## 測試狀態
 
-### ✅ 可執行測試
-- `admin.test.ts` - 純函數測試，不需要外部依賴
+### ✅ 可執行測試（不需要外部依賴）
+- `MAIN_FEATURES.test.ts` - 主要功能測試，涵蓋所有核心功能
+- `lineCarousel.test.ts` - Carousel 訊息生成測試
+- `notionReport.test.ts` - 螢光筆效果和關鍵點提取測試
+- `webhook.test.ts` - Webhook 事件處理測試
+- `userMapping.test.ts` - 用戶 ID 格式驗證測試
+- `admin.test.ts` - 管理員權限測試
 
 ### ⚠️ 需要改進的測試
 - `api.test.ts` - 需要 session mock 或測試資料庫

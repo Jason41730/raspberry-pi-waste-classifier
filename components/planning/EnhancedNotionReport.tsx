@@ -165,7 +165,18 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     const numbers: string[] = [];
     const highlights: string[] = [];
     
-    // 提取數字（NT$、%、天數等）
+    // 優先提取螢光筆標記（==text==）的內容
+    const highlightMatches = content.match(/==(.+?)==/g);
+    if (highlightMatches) {
+      highlightMatches.forEach(match => {
+        const text = match.replace(/==/g, '').trim();
+        if (text && text.length > 0 && text.length < 80) {
+          highlights.push(text);
+        }
+      });
+    }
+    
+    // 提取數字（NT$、%、天數等）- 只提取有意義的關鍵數字
     const numberPatterns = [
       /NT\$?\s*[\d,]+/g,
       /[\d,]+%/g,
@@ -174,42 +185,52 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       /[\d,]+個月/g,
     ];
     
+    const allNumbers: string[] = [];
     numberPatterns.forEach(pattern => {
       const matches = content.match(pattern);
       if (matches) {
-        numbers.push(...matches.slice(0, 5)); // 最多取前5個
+        allNumbers.push(...matches);
       }
     });
     
-    // 提取重點（**粗體**、列表項的第一行、包含"建議"的句子）
-    const lines = content.split('\n');
-    lines.forEach(line => {
-      const trimmed = line.trim();
-      // 粗體文字
-      const boldMatches = trimmed.match(/\*\*(.+?)\*\*/g);
-      if (boldMatches) {
-        highlights.push(...boldMatches.map(m => m.replace(/\*\*/g, '')).slice(0, 3));
-      }
-      // 列表項的第一個
-      if (trimmed.startsWith('- ') && highlights.length < 3) {
-        const itemText = trimmed.replace('- ', '').substring(0, 60);
-        if (itemText.length > 0) highlights.push(itemText);
-      }
-      // 包含"建議"、"可以"、"應該"的句子
-      if ((trimmed.includes('建議') || trimmed.includes('可以') || trimmed.includes('應該')) && highlights.length < 3) {
-        const sentence = trimmed.substring(0, 80);
-        if (sentence.length > 0 && !highlights.includes(sentence)) highlights.push(sentence);
-      }
-    });
+    // 只保留前5個不重複的關鍵數字
+    numbers.push(...[...new Set(allNumbers)].slice(0, 5));
+    
+    // 如果還沒有足夠的 highlights，補充其他重點
+    if (highlights.length < 3) {
+      const lines = content.split('\n');
+      lines.forEach(line => {
+        const trimmed = line.trim();
+        // 粗體文字（但跳過已經在螢光筆中的）
+        const boldMatches = trimmed.match(/\*\*(.+?)\*\*/g);
+        if (boldMatches && highlights.length < 3) {
+          boldMatches.forEach(m => {
+            const text = m.replace(/\*\*/g, '').trim();
+            // 檢查是否已經在 highlights 中（避免重複）
+            if (text && !highlights.some(h => h.includes(text) || text.includes(h))) {
+              highlights.push(text);
+            }
+          });
+        }
+        // 包含"建議"、"可以"、"應該"的句子（但跳過已經在螢光筆中的）
+        if ((trimmed.includes('建議') || trimmed.includes('可以') || trimmed.includes('應該')) && highlights.length < 3) {
+          const sentence = trimmed.substring(0, 80);
+          if (sentence.length > 0 && !highlights.some(h => h.includes(sentence) || sentence.includes(h))) {
+            highlights.push(sentence);
+          }
+        }
+      });
+    }
     
     // 生成一句話摘要（取前兩行非標題內容）
+    const lines = content.split('\n');
     const summaryLines = lines
-      .filter(l => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('-'))
+      .filter(l => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('-') && !l.trim().startsWith('>'))
       .slice(0, 2);
     const summary = summaryLines.join(' ').substring(0, 100) + (summaryLines.join(' ').length > 100 ? '...' : '');
     
     return { 
-      numbers: [...new Set(numbers)].slice(0, 5), 
+      numbers: numbers, 
       highlights: highlights.slice(0, 3),
       summary: summary || content.substring(0, 100) + '...'
     };
@@ -957,24 +978,11 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                           </h3>
                           {!isExpanded && (
                             <div className="space-y-2 mt-2">
-                              {/* 關鍵數字 */}
-                              {section.keyPoints.numbers.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                  {section.keyPoints.numbers.map((num: string, i: number) => (
-                                    <span
-                                      key={i}
-                                      className="inline-flex items-center px-2.5 py-1 rounded-md bg-white/80 dark:bg-slate-800/80 text-sm font-semibold text-planova-cadetBlue dark:text-planova-cadetBlueLight border border-current/30 shadow-sm"
-                                    >
-                                      {num}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                              {/* 重點摘要 */}
+                              {/* 重點摘要（優先顯示螢光筆標記的內容） */}
                               {section.keyPoints.highlights.length > 0 ? (
                                 <div className="space-y-1.5">
                                   {section.keyPoints.highlights.map((highlight: string, i: number) => (
-                                    <p key={i} className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1 flex items-start">
+                                    <p key={i} className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 flex items-start">
                                       <span className="text-planova-cadetBlue dark:text-planova-cadetBlueLight mr-1.5 mt-0.5 flex-shrink-0">•</span>
                                       <span>{highlight}</span>
                                     </p>
@@ -984,6 +992,35 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                                 <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
                                   {section.keyPoints.summary}
                                 </p>
+                              )}
+                              {/* 關鍵數字標籤（只顯示真正重要的數字，最多3個） */}
+                              {section.keyPoints.numbers.length > 0 && (
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                  {section.keyPoints.numbers.slice(0, 3).map((num: string, i: number) => {
+                                    // 判斷數字類型，給予不同的視覺提示
+                                    const isPercentage = num.includes('%');
+                                    const isAmount = num.includes('NT$') || num.includes('NT');
+                                    const isTime = num.includes('天') || num.includes('週') || num.includes('個月');
+                                    
+                                    return (
+                                      <span
+                                        key={i}
+                                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border shadow-sm transition-all hover:scale-105 cursor-default
+                                          bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30
+                                          text-blue-700 dark:text-blue-300
+                                          border-blue-200 dark:border-blue-700"
+                                        title={isPercentage ? '百分比' : isAmount ? '金額' : isTime ? '時間' : '關鍵數字'}
+                                      >
+                                        {num}
+                                      </span>
+                                    );
+                                  })}
+                                  {section.keyPoints.numbers.length > 3 && (
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium text-gray-500 dark:text-gray-400">
+                                      +{section.keyPoints.numbers.length - 3} 更多
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
                           )}
