@@ -108,10 +108,13 @@ export default function RecordsPage() {
 
   const onSubmit = async (data: RecordForm) => {
     try {
+      // 修正金額精度問題：四捨五入到 2 位小數
+      const normalizedAmount = Math.round(data.amount * 100) / 100;
+      
       if (editingRecord) {
         await updateRecord(editingRecord.id, {
           type: data.type,
-          amount: data.amount,
+          amount: normalizedAmount,
           category: data.category,
           description: data.description || "",
           date: data.date,
@@ -121,7 +124,7 @@ export default function RecordsPage() {
       } else {
         await createRecord({
           type: data.type,
-          amount: data.amount,
+          amount: normalizedAmount,
           category: data.category,
           description: data.description || "",
           date: data.date,
@@ -135,6 +138,8 @@ export default function RecordsPage() {
           const goal = goals.find((g) => g.id === data.goalId);
           if (goal) {
             try {
+              // 確保金額精度正確
+              const updatedAmount = Math.round((goal.currentSavedAmount + normalizedAmount) * 100) / 100;
               await fetch(`/api/goals/${goal.id}`, {
                 method: "PUT",
                 headers: {
@@ -142,7 +147,7 @@ export default function RecordsPage() {
                 },
                 credentials: "include",
                 body: JSON.stringify({
-                  currentSavedAmount: goal.currentSavedAmount + data.amount,
+                  currentSavedAmount: updatedAmount,
                 }),
               });
               await loadGoals();
