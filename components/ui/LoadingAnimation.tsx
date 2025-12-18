@@ -16,16 +16,8 @@ export default function LoadingAnimation({ message = "AI 正在分析您的財�
     <div className="flex flex-col items-center justify-center py-16 px-4">
       {/* 主要動畫 */}
       <div className="relative mb-8 w-40 h-40 mx-auto">
-        {/* 外圈旋轉的圖標 */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="relative w-32 h-32">
-            <div className="absolute inset-0 border-4 border-blue-200 dark:border-blue-800 rounded-full animate-spin" style={{ animationDuration: '2s' }} />
-            <div className="absolute inset-0 border-4 border-transparent border-t-blue-500 dark:border-t-blue-400 rounded-full animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
-          </div>
-        </div>
-        
         {/* 中心圖標 */}
-        <div className="relative z-10 flex items-center justify-center w-32 h-32">
+        <div className="relative z-10 flex items-center justify-center w-32 h-32 mx-auto">
           <div className="p-6 bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/40 dark:to-indigo-900/40 rounded-full shadow-lg">
             <Sparkles className="w-12 h-12 text-blue-600 dark:text-blue-400 animate-pulse" />
           </div>
