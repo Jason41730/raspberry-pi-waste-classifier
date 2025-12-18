@@ -46,8 +46,11 @@ export async function POST(request: NextRequest) {
     try {
       const body = await request.json().catch(() => ({}));
       if (body.goalIds && Array.isArray(body.goalIds)) {
-        selectedGoalIds = body.goalIds.filter((id: any) => typeof id === 'string' && id.length > 0);
-        console.log(`[Financial Planning] Selected goal IDs: ${selectedGoalIds.join(', ')}`);
+        const filtered = body.goalIds.filter((id: any) => typeof id === 'string' && id.length > 0);
+        if (filtered.length > 0) {
+          selectedGoalIds = filtered;
+          console.log(`[Financial Planning] Selected goal IDs: ${filtered.join(', ')}`);
+        }
       }
     } catch (error) {
       // 如果請求體為空或解析失敗，使用所有目標（向後兼容）

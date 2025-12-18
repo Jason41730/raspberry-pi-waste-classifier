@@ -729,7 +729,7 @@ ${robustnessHints}
 
     // 計算優化後每週儲蓄（基於行為調整建議）
     const totalReduction = validated.assumptions.behaviorAdjustments?.reduce(
-      (sum, adj) => sum + adj.reduction,
+      (sum: number, adj: { behavior: string; reduction: number; daysSaved: number }) => sum + adj.reduction,
       0
     ) || 0;
     const optimizedWeeklySavings = weeklySavings + totalReduction;
