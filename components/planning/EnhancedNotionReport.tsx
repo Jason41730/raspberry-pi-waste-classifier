@@ -122,14 +122,20 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
     const flushList = () => {
       if (currentList.length > 0) {
+        // 卡片化列表
         elements.push(
-          <ul key={`list-${elements.length}`} className="space-y-2 mb-4 ml-6 list-disc">
-            {currentList.map((item, i) => (
-              <li key={i} className="text-gray-700 dark:text-gray-300 leading-relaxed">
-                {item.trim()}
-              </li>
-            ))}
-          </ul>
+          <div
+            key={`list-card-${elements.length}`}
+            className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-blue-300 dark:border-blue-600 mb-4"
+          >
+            <ul className="space-y-2 ml-4 list-disc">
+              {currentList.map((item, i) => (
+                <li key={i} className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                  {item.trim()}
+                </li>
+              ))}
+            </ul>
+          </div>
         );
         currentList = [];
         inList = false;
@@ -140,19 +146,25 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       if (currentParagraph.length > 0) {
         const paragraphText = currentParagraph.join(' ');
         const parts = paragraphText.split(/(\*\*.*?\*\*)/g);
+        // 卡片化段落
         elements.push(
-          <p key={`p-${elements.length}`} className="text-gray-700 dark:text-gray-300 mb-3 leading-relaxed">
-            {parts.map((part, i) => {
-              if (part.startsWith('**') && part.endsWith('**')) {
-                return (
-                  <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100">
-                    {part.slice(2, -2)}
-                  </strong>
-                );
-              }
-              return <span key={i}>{part}</span>;
-            })}
-          </p>
+          <div
+            key={`p-card-${elements.length}`}
+            className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-gray-300 dark:border-slate-600 hover:bg-gray-100 dark:hover:bg-slate-900 transition-colors mb-3"
+          >
+            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+              {parts.map((part, i) => {
+                if (part.startsWith('**') && part.endsWith('**')) {
+                  return (
+                    <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100">
+                      {part.slice(2, -2)}
+                    </strong>
+                  );
+                }
+                return <span key={i}>{part}</span>;
+              })}
+            </p>
+          </div>
         );
         currentParagraph = [];
       }
@@ -364,21 +376,23 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         </div>
       )}
 
-      {/* 詳細報告 - Notion 風格，支援更多格式 */}
-      <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-              <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-              詳細規劃報告
-            </h2>
+      {/* 詳細報告 - 卡片化設計 */}
+      <div className="space-y-4">
+        <div className="flex items-center space-x-3 mb-4">
+          <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+            <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           </div>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+            詳細規劃報告
+          </h2>
         </div>
-        <div className="prose prose-slate dark:prose-invert max-w-none">
-          <div className="text-gray-700 dark:text-gray-300 leading-relaxed">
-            {parseMarkdown(plan.planDetail)}
+        
+        {/* 將詳細報告內容卡片化 */}
+        <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
+          <div className="prose prose-slate dark:prose-invert max-w-none">
+            <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
+              {parseMarkdown(plan.planDetail)}
+            </div>
           </div>
         </div>
       </div>
@@ -407,17 +421,60 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
             {(plan.assumptions?.savingsRate ?? 0).toFixed(1)}%
           </p>
         </div>
-        <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg border border-purple-200 dark:border-purple-800 p-5">
-          <div className="flex items-center space-x-2 mb-3">
-            <div className="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
-              <CheckCircle2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+        {/* 第三個卡片：改為更有意義的指標 */}
+        {(() => {
+          const adjustments = plan.assumptions.behaviorAdjustments || [];
+          // 計算總節省金額（所有建議的每週減少金額加總）
+          const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
+          // 計算最快達成時間（最小的 daysSaved）
+          const fastestDaysSaved = adjustments.length > 0 
+            ? Math.min(...adjustments.map(adj => adj.daysSaved))
+            : null;
+          
+          // 如果有建議，顯示總節省金額；否則顯示最快達成時間或預設值
+          const displayValue = totalWeeklyReduction > 0 
+            ? `NT$ ${totalWeeklyReduction.toLocaleString()}`
+            : fastestDaysSaved !== null
+            ? `${fastestDaysSaved} 天`
+            : '0';
+          
+          const displayLabel = totalWeeklyReduction > 0
+            ? '每週總節省'
+            : fastestDaysSaved !== null
+            ? '最快達成'
+            : '建議數量';
+          
+          const displaySubtext = totalWeeklyReduction > 0
+            ? '所有建議加總'
+            : fastestDaysSaved !== null
+            ? '最快可提前天數'
+            : '調整建議數';
+          
+          return (
+            <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg border border-purple-200 dark:border-purple-800 p-5">
+              <div className="flex items-center space-x-2 mb-3">
+                <div className="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
+                  {totalWeeklyReduction > 0 ? (
+                    <DollarSign className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  ) : fastestDaysSaved !== null ? (
+                    <Calendar className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300 block">{displayLabel}</span>
+                  {displaySubtext && (
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{displaySubtext}</span>
+                  )}
+                </div>
+              </div>
+              <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+                {displayValue}
+              </p>
             </div>
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">建議數量</span>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {plan.assumptions.behaviorAdjustments?.length || 0}
-          </p>
-        </div>
+          );
+        })()}
       </div>
     </div>
   );
