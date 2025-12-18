@@ -75,12 +75,19 @@ export async function POST(request: NextRequest) {
     // 使用與目標 API 完全相同的查詢模式
     const allGoals: FinancialGoal[] = [];
     for (const uid of relatedUserIds) {
-      const goals = await getFinancialGoals(uid);
-      console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
-      allGoals.push(...goals);
+      try {
+        const goals = await getFinancialGoals(uid);
+        console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
+        allGoals.push(...goals);
+      } catch (error) {
+        console.error(`[Financial Planning] Error querying goals for userId ${uid}:`, error);
+        // 繼續查詢其他用戶的目標，不中斷
+      }
     }
     
     console.log(`[Financial Planning] Total goals found: ${allGoals.length} from ${relatedUserIds.length} user(s)`);
+    console.log(`[Financial Planning] Related user IDs:`, relatedUserIds);
+    console.log(`[Financial Planning] Current user ID:`, userId);
     
     // 去重（如果有多個相關用戶有相同目標）
     const goalsMap = new Map<string, FinancialGoal>();
@@ -96,6 +103,14 @@ export async function POST(request: NextRequest) {
     const goals = Array.from(goalsMap.values());
     
     console.log(`[Financial Planning] Unique goals after deduplication: ${goals.length}`);
+    if (goals.length > 0) {
+      console.log(`[Financial Planning] Goal details:`, goals.map(g => ({
+        id: g.id,
+        name: g.goalName,
+        userId: g.userId,
+        targetAmount: g.targetAmount,
+      })));
+    }
     
     // 如果沒有目標，返回錯誤
     if (goals.length === 0) {
@@ -104,8 +119,31 @@ export async function POST(request: NextRequest) {
         relatedUserIds,
         allGoalsCount: allGoals.length,
       });
+      
+      // 嘗試直接查詢一次，看看是否有目標
+      try {
+        const directGoals = await getFinancialGoals(userId);
+        console.error('[Financial Planning] Direct query result:', {
+          directGoalsCount: directGoals.length,
+          directGoals: directGoals.map(g => ({
+            id: g.id,
+            name: g.goalName,
+            userId: g.userId,
+          })),
+        });
+      } catch (error) {
+        console.error('[Financial Planning] Direct query failed:', error);
+      }
+      
       return NextResponse.json(
-        { error: '尚未設定財務目標，請先建立財務目標' },
+        { 
+          error: '尚未設定財務目標，請先建立財務目標',
+          debug: {
+            userId,
+            relatedUserIds,
+            allGoalsCount: allGoals.length,
+          }
+        },
         { status: 400 }
       );
     }
