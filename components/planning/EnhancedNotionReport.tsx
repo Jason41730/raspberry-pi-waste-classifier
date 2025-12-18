@@ -356,6 +356,42 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     let calloutType: 'info' | 'warning' | 'tip' = 'info';
     let calloutContent: string[] = [];
 
+    // 自動標記關鍵數字和重要詞彙（作為 LLM 標記的補充）
+    const autoHighlightKeywords = (text: string): string => {
+      // 如果已經有螢光筆標記，就不自動標記（避免重複）
+      if (text.includes('==')) return text;
+      
+      // 自動標記金額、百分比、時間等關鍵數字
+      let highlighted = text;
+      
+      // 標記金額（NT$ 數字）
+      highlighted = highlighted.replace(/(NT\$?\s*[\d,]+)/g, (match) => {
+        // 檢查是否已經在粗體或代碼中
+        if (text.includes(`**${match}**`) || text.includes(`\`${match}\``)) {
+          return match;
+        }
+        return `==${match}==`;
+      });
+      
+      // 標記百分比（數字%）
+      highlighted = highlighted.replace(/([\d,.]+%)/g, (match) => {
+        if (text.includes(`**${match}**`) || text.includes(`\`${match}\``) || highlighted.includes(`==${match}==`)) {
+          return match;
+        }
+        return `==${match}==`;
+      });
+      
+      // 標記時間（X天、X週、X個月）
+      highlighted = highlighted.replace(/([\d,]+\s*(?:天|週|個月))/g, (match) => {
+        if (text.includes(`**${match}**`) || text.includes(`\`${match}\``) || highlighted.includes(`==${match}==`)) {
+          return match;
+        }
+        return `==${match}==`;
+      });
+      
+      return highlighted;
+    };
+
     const flushList = () => {
       if (currentList.length > 0) {
         // 流暢的列表樣式 - 減少卡片感，更活潑
@@ -365,31 +401,33 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
             className="space-y-3 ml-4 mb-5 list-none"
           >
             {currentList.map((item, i) => {
-              const itemText = item.trim();
-              const parts = itemText.split(/(\*\*.*?\*\*|`.*?`)/g);
+              let itemText = item.trim();
+              // 自動標記關鍵詞（作為 LLM 標記的補充）
+              itemText = autoHighlightKeywords(itemText);
+              const parts = itemText.split(/(\*\*.*?\*\*|`.*?`|==.*?==)/g);
               return (
-                <li key={i} className="flex items-start space-x-3 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] group pl-2 hover:bg-gray-50/50 dark:hover:bg-slate-800/50 rounded-lg transition-colors py-1">
-                  <span className="text-planova-cadetBlue dark:text-planova-cadetBlueLight mt-1.5 flex-shrink-0 font-bold text-lg group-hover:scale-125 group-hover:translate-x-0.5 transition-transform">▸</span>
+                <li key={i} className="flex items-start space-x-3 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] group pl-3 pr-2 hover:bg-gray-50/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-200 py-2 -ml-3">
+                  <span className="text-green-500 dark:text-green-400 mt-1.5 flex-shrink-0 font-bold text-lg group-hover:scale-125 group-hover:translate-x-0.5 transition-transform">▸</span>
                   <span className="flex-1">
                     {parts.map((part, j) => {
                       if (part.startsWith('**') && part.endsWith('**')) {
                         return (
-                          <strong key={j} className="font-semibold text-gray-900 dark:text-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 px-1.5 py-0.5 rounded">
+                          <strong key={j} className="font-semibold text-gray-900 dark:text-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/20 px-2 py-1 rounded-md shadow-sm">
                             {part.slice(2, -2)}
                           </strong>
                         );
                       }
                       if (part.startsWith('`') && part.endsWith('`')) {
                         return (
-                          <code key={j} className="bg-gray-100 dark:bg-slate-700/50 px-2 py-0.5 rounded-md text-sm font-mono text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-slate-600 shadow-sm">
+                          <code key={j} className="bg-gray-100 dark:bg-slate-700/50 px-2 py-1 rounded-md text-sm font-mono text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-slate-600 shadow-sm">
                             {part.slice(1, -1)}
                           </code>
                         );
                       }
-                      // 螢光筆標記（==文字==）
+                      // 螢光筆標記（==文字==）- Notion 風格，更明顯
                       if (part.startsWith('==') && part.endsWith('==')) {
                         return (
-                          <mark key={j} className="bg-yellow-200 dark:bg-yellow-900/50 text-gray-900 dark:text-gray-100 px-1.5 py-0.5 rounded font-medium not-italic">
+                          <mark key={j} className="bg-yellow-200/90 dark:bg-yellow-700/70 text-gray-900 dark:text-gray-100 px-2.5 py-1 rounded-md font-medium not-italic shadow-md border border-yellow-300/40 dark:border-yellow-600/40 hover:shadow-lg transition-shadow">
                             {part.slice(2, -2)}
                           </mark>
                         );
@@ -409,34 +447,39 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
     const flushParagraph = () => {
       if (currentParagraph.length > 0) {
-        const paragraphText = currentParagraph.join(' ');
+        let paragraphText = currentParagraph.join(' ');
+        
+        // 自動標記關鍵詞（作為 LLM 標記的補充）
+        paragraphText = autoHighlightKeywords(paragraphText);
+        
         // 支持：**粗體**、`代碼`、==螢光筆標記==
         const parts = paragraphText.split(/(\*\*.*?\*\*|`.*?`|==.*?==)/g);
+        
         // 流暢的段落樣式 - 減少卡片感，更自然活潑
         elements.push(
           <p
             key={`p-${elements.length}`}
-            className="text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] mb-5 pl-2 border-l-2 border-transparent hover:border-planova-cadetBlue/30 dark:hover:border-planova-cadetBlueLight/30 transition-colors"
+            className="text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] mb-6 pl-3 border-l-3 border-transparent hover:border-planova-cadetBlue/40 dark:hover:border-planova-cadetBlueLight/40 transition-all duration-200 hover:bg-gray-50/30 dark:hover:bg-slate-800/20 rounded-r-lg py-2 -ml-3 pl-3"
           >
             {parts.map((part, i) => {
               if (part.startsWith('**') && part.endsWith('**')) {
                 return (
-                  <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100 bg-gradient-to-r from-yellow-100 to-amber-50 dark:from-yellow-900/30 dark:to-amber-900/20 px-1.5 py-0.5 rounded">
+                  <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/20 px-2 py-1 rounded-md shadow-sm">
                     {part.slice(2, -2)}
                   </strong>
                 );
               }
               if (part.startsWith('`') && part.endsWith('`')) {
                 return (
-                  <code key={i} className="bg-gray-100 dark:bg-slate-700/50 px-2 py-0.5 rounded-md text-sm font-mono text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-slate-600 shadow-sm">
+                  <code key={i} className="bg-gray-100 dark:bg-slate-700/50 px-2 py-1 rounded-md text-sm font-mono text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-slate-600 shadow-sm">
                     {part.slice(1, -1)}
                   </code>
                 );
               }
-              // 螢光筆標記（==文字==）
+              // 螢光筆標記（==文字==）- Notion 風格，更明顯
               if (part.startsWith('==') && part.endsWith('==')) {
                 return (
-                  <mark key={i} className="bg-yellow-200 dark:bg-yellow-900/50 text-gray-900 dark:text-gray-100 px-1.5 py-0.5 rounded font-medium not-italic">
+                  <mark key={i} className="bg-yellow-200/90 dark:bg-yellow-700/70 text-gray-900 dark:text-gray-100 px-2.5 py-1 rounded-md font-medium not-italic shadow-md border border-yellow-300/40 dark:border-yellow-600/40 hover:shadow-lg transition-shadow">
                     {part.slice(2, -2)}
                   </mark>
                 );
@@ -1042,9 +1085,9 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                           isEven ? 'pr-8' : 'pl-8'
                         }`}
                       >
-                        <div className="mt-4 pt-4 border-t border-white/40 dark:border-slate-700/40">
+                        <div className="mt-4 pt-6 border-t border-white/50 dark:border-slate-700/50">
                           <div className="prose prose-slate dark:prose-invert max-w-none">
-                            <div className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                            <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-1">
                               {parseMarkdown(section.content)}
                             </div>
                           </div>
