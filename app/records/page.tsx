@@ -21,7 +21,7 @@ const expenseCategories = ["飲食", "交通", "購物", "娛樂", "醫療", "�
 const incomeCategories = ["薪資", "獎金", "投資", "兼職", "禮金", "其他收入"];
 
 const recordSchema = z.object({
-  type: z.enum(["income", "expense"], { required_error: "請選擇類型" }),
+  type: z.enum(["income", "expense"]),
   amount: z.number().min(1, "金額必須大於 0"),
   category: z.string().min(1, "請選擇類別"),
   description: z.string(),
