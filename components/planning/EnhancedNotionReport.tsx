@@ -42,6 +42,204 @@ interface EnhancedNotionReportProps {
   plan: LLMPlan;
 }
 
+// 詳細報告章節卡片組件（統一架構）
+interface DetailSectionCardProps {
+  section: {
+    title: string;
+    content: string;
+    index: number;
+    keyPoints: { numbers: string[]; highlights: string[]; summary: string };
+    itemCount: number;
+  };
+  colorScheme: {
+    bg: string;
+    border: string;
+    icon: string;
+    accent: string;
+  };
+  isExpanded: boolean;
+  onToggle: () => void;
+  parseMarkdown: (text: string, colorScheme?: { bg: string; border: string; icon: string; accent: string }) => React.ReactElement[];
+}
+
+const DetailSectionCard: React.FC<DetailSectionCardProps> = ({
+  section,
+  colorScheme,
+  isExpanded,
+  onToggle,
+  parseMarkdown,
+}) => {
+  const isEven = section.index % 2 === 0;
+  
+  return (
+    <div
+      className={`group relative overflow-hidden rounded-xl border-2 ${colorScheme.border} bg-gradient-to-br ${colorScheme.bg} transition-all duration-300 hover:shadow-lg ${
+        isExpanded ? 'shadow-md' : 'shadow-sm'
+      }`}
+      style={{
+        animation: `fadeInUp 0.5s ease-out ${section.index * 0.1}s both`,
+      }}
+    >
+      {/* 標題列 - 可點擊展開/收合 */}
+      <button
+        onClick={onToggle}
+        className={`w-full flex items-center justify-between p-5 transition-all duration-200 ${
+          isExpanded 
+            ? 'bg-white/40 dark:bg-slate-800/40' 
+            : 'hover:bg-white/30 dark:hover:bg-slate-800/30'
+        }`}
+      >
+        <div className="flex items-center space-x-4 flex-1 text-left">
+          <div className={`p-2.5 ${colorScheme.accent} rounded-lg shadow-sm transition-transform ${isExpanded ? 'rotate-12' : ''}`}>
+            <Sparkles className={`w-5 h-5 ${colorScheme.icon}`} />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center space-x-2 mb-2">
+              <span>{section.title}</span>
+              {!isExpanded && (
+                <span className="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">
+                  （點擊展開）
+                </span>
+              )}
+            </h3>
+            {!isExpanded && (
+              <div className="space-y-3 mt-3">
+                {/* 重點摘要（優先顯示螢光筆標記的內容，這些是最重要的洞察） */}
+                {section.keyPoints.highlights.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {section.keyPoints.highlights.slice(0, 2).map((highlight: string, i: number) => {
+                      // 檢查是否包含螢光筆標記
+                      const hasHighlight = highlight.includes('==');
+                      const cleanHighlight = highlight.replace(/==/g, '');
+                      
+                      return (
+                        <div key={i} className="flex items-start space-x-2">
+                          <div className={`mt-1 p-1 ${colorScheme.accent} rounded-full flex-shrink-0`}>
+                            <div className={`w-1.5 h-1.5 ${colorScheme.icon.replace('text-', 'bg-')} rounded-full`}></div>
+                          </div>
+                          <p className="text-sm text-gray-700 dark:text-gray-300 flex-1 leading-relaxed">
+                            {hasHighlight ? (
+                              <span className="bg-yellow-200/70 dark:bg-yellow-900/50 px-2 py-1 rounded font-medium">
+                                {cleanHighlight}
+                              </span>
+                            ) : (
+                              <span>{highlight}</span>
+                            )}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : section.keyPoints.summary ? (
+                  <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                    {section.keyPoints.summary}
+                  </p>
+                ) : null}
+                
+                {/* 行動呼籲和視覺化元素 */}
+                <div className="flex items-center justify-between pt-2 border-t border-white/30 dark:border-slate-700/30">
+                  {/* 項目數量提示 */}
+                  {section.itemCount > 0 && (
+                    <div className="flex items-center space-x-2">
+                      <div className={`p-1.5 ${colorScheme.accent} rounded-lg`}>
+                        <Sparkles className={`w-3.5 h-3.5 ${colorScheme.icon}`} />
+                      </div>
+                      <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                        {section.itemCount} 個項目
+                      </span>
+                    </div>
+                  )}
+                  
+                  {/* 進度條視覺化（根據章節類型顯示不同進度） */}
+                  {(() => {
+                    // 根據章節標題判斷進度類型
+                    const isGoalSection = section.title.includes('目標');
+                    const isSuggestionSection = section.title.includes('建議') || section.title.includes('調整');
+                    
+                    if (isGoalSection && section.keyPoints.numbers.length > 0) {
+                      // 目標進度：提取百分比
+                      const percentageMatch = section.keyPoints.numbers.find(n => n.includes('%'));
+                      if (percentageMatch) {
+                        const percentage = parseFloat(percentageMatch.replace('%', ''));
+                        return (
+                          <div className="flex items-center space-x-2 flex-1 ml-4">
+                            <div className="flex-1 h-2 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                              <div 
+                                className={`h-full ${colorScheme.icon.replace('text-', 'bg-')} rounded-full transition-all duration-500`}
+                                style={{ width: `${Math.min(percentage, 100)}%` }}
+                              ></div>
+                            </div>
+                            <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 min-w-[3rem] text-right">
+                              {percentageMatch}
+                            </span>
+                          </div>
+                        );
+                      }
+                    }
+                    
+                    if (isSuggestionSection && section.itemCount > 0) {
+                      // 建議數量：顯示進度條
+                      const maxSuggestions = 5;
+                      const progress = Math.min((section.itemCount / maxSuggestions) * 100, 100);
+                      return (
+                        <div className="flex items-center space-x-2 flex-1 ml-4">
+                          <div className="flex-1 h-2 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full ${colorScheme.icon.replace('text-', 'bg-')} rounded-full transition-all duration-500`}
+                              style={{ width: `${progress}%` }}
+                            ></div>
+                          </div>
+                          <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 min-w-[2rem] text-right">
+                            {section.itemCount}
+                          </span>
+                        </div>
+                      );
+                    }
+                    
+                    return null;
+                  })()}
+                  
+                  {/* 行動呼籲 */}
+                  <div className="flex items-center space-x-1 ml-auto">
+                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                      查看詳情
+                    </span>
+                    <ChevronRight className={`w-3.5 h-3.5 ${colorScheme.icon} transition-transform group-hover:translate-x-0.5`} />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="ml-4 flex-shrink-0">
+          {isExpanded ? (
+            <ChevronDown className={`w-5 h-5 ${colorScheme.icon} transition-transform duration-200`} />
+          ) : (
+            <ChevronRight className={`w-5 h-5 ${colorScheme.icon} transition-transform duration-200`} />
+          )}
+        </div>
+      </button>
+
+      {/* 內容區 - 可展開/收合 */}
+      {isExpanded && (
+        <div 
+          className={`px-5 pb-6 animate-in slide-in-from-top-2 duration-300 ${
+            isEven ? 'pr-8' : 'pl-8'
+          }`}
+        >
+          <div className="mt-4 pt-6 border-t border-white/50 dark:border-slate-700/50">
+            <div className="prose prose-slate dark:prose-invert max-w-none">
+              <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-1">
+                {parseMarkdown(section.content, colorScheme)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 /**
  * 驗證財務規劃數據的合理性
  */
@@ -896,62 +1094,8 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       {/* Notion Divider */}
       <NotionDivider />
 
-      {/* 行為調整建議 - 改進的卡片設計 */}
-      {safePlan.assumptions.behaviorAdjustments && safePlan.assumptions.behaviorAdjustments.length > 0 && (
-        <div className="space-y-5">
-          <div className="flex items-center space-x-3 pb-2 border-b border-gray-200 dark:border-slate-700">
-            <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <Target className="w-5 h-5 text-green-600 dark:text-green-400" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-              行為調整建議
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {safePlan.assumptions.behaviorAdjustments.map((adjustment, index) => (
-              <div
-                key={index}
-                className="group relative bg-white dark:bg-slate-800 rounded-lg border-2 border-gray-200 dark:border-slate-700 p-5 hover:shadow-xl hover:border-planova-cadetBlue dark:hover:border-planova-cadetBlue transition-all duration-300 hover:-translate-y-1"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center space-x-2 flex-1">
-                    <div className="p-2 bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 rounded-lg">
-                      <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
-                    </div>
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">
-                      {adjustment.behavior}
-                    </h3>
-                  </div>
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                    <ArrowRight className="w-4 h-4 text-gray-400" />
-                  </div>
-                </div>
-                <div className="space-y-3 pt-3 border-t border-gray-100 dark:border-slate-700">
-                  <div className="flex items-center space-x-2 text-sm">
-                    <div className="p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded">
-                      <DollarSign className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <span className="text-gray-600 dark:text-gray-400">
-                      每週減少: <strong className="text-gray-900 dark:text-gray-100 font-semibold">NT$ {adjustment.reduction.toLocaleString()}</strong>
-                    </span>
-                  </div>
-                  <div className="flex items-center space-x-2 text-sm">
-                    <div className="p-1.5 bg-purple-50 dark:bg-purple-900/20 rounded">
-                      <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    </div>
-                    <span className="text-planova-cadetBlue font-semibold">
-                      可提前 {adjustment.daysSaved} 天達成目標
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+      {/* 注意：行為調整建議已整合到詳細規劃報告中，不再單獨顯示 */}
       {/* Notion Divider */}
-      <NotionDivider />
 
       {/* 預測圖表 - 顯示到目標日的儲蓄預測 */}
       {safePlan.assumptions.predictionData && safePlan.assumptions.predictionData.length > 0 && (
@@ -1031,175 +1175,16 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                 const sectionId = `detail-section-${idx}`;
                 const isExpanded = expandedDetailSections.has(sectionId);
                 const colorScheme = sectionColors[idx % sectionColors.length];
-                const isEven = idx % 2 === 0;
 
                 return (
-                  <div
+                  <DetailSectionCard
                     key={sectionId}
-                    className={`group relative overflow-hidden rounded-xl border-2 ${colorScheme.border} bg-gradient-to-br ${colorScheme.bg} transition-all duration-300 hover:shadow-lg ${
-                      isExpanded ? 'shadow-md' : 'shadow-sm'
-                    }`}
-                    style={{
-                      animation: `fadeInUp 0.5s ease-out ${idx * 0.1}s both`,
-                    }}
-                  >
-                    {/* 標題列 - 可點擊展開/收合 */}
-                    <button
-                      onClick={() => toggleDetailSection(sectionId)}
-                      className={`w-full flex items-center justify-between p-5 transition-all duration-200 ${
-                        isExpanded 
-                          ? 'bg-white/40 dark:bg-slate-800/40' 
-                          : 'hover:bg-white/30 dark:hover:bg-slate-800/30'
-                      }`}
-                    >
-                      <div className="flex items-center space-x-4 flex-1 text-left">
-                        <div className={`p-2.5 ${colorScheme.accent} rounded-lg shadow-sm transition-transform ${isExpanded ? 'rotate-12' : ''}`}>
-                          <Sparkles className={`w-5 h-5 ${colorScheme.icon}`} />
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center space-x-2 mb-2">
-                            <span>{section.title}</span>
-                            {!isExpanded && (
-                              <span className="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">
-                                （點擊展開）
-                              </span>
-                            )}
-                          </h3>
-                          {!isExpanded && (
-                            <div className="space-y-3 mt-3">
-                              {/* 重點摘要（優先顯示螢光筆標記的內容，這些是最重要的洞察） */}
-                              {section.keyPoints.highlights.length > 0 ? (
-                                <div className="space-y-2.5">
-                                  {section.keyPoints.highlights.slice(0, 2).map((highlight: string, i: number) => {
-                                    // 檢查是否包含螢光筆標記
-                                    const hasHighlight = highlight.includes('==');
-                                    const cleanHighlight = highlight.replace(/==/g, '');
-                                    
-                                    return (
-                                      <div key={i} className="flex items-start space-x-2">
-                                        <div className={`mt-1 p-1 ${colorScheme.accent} rounded-full flex-shrink-0`}>
-                                          <div className={`w-1.5 h-1.5 ${colorScheme.icon.replace('text-', 'bg-')} rounded-full`}></div>
-                                        </div>
-                                        <p className="text-sm text-gray-700 dark:text-gray-300 flex-1 leading-relaxed">
-                                          {hasHighlight ? (
-                                            <span className="bg-yellow-200/70 dark:bg-yellow-900/50 px-2 py-1 rounded font-medium">
-                                              {cleanHighlight}
-                                            </span>
-                                          ) : (
-                                            <span>{highlight}</span>
-                                          )}
-                                        </p>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              ) : section.keyPoints.summary ? (
-                                <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                                  {section.keyPoints.summary}
-                                </p>
-                              ) : null}
-                              
-                              {/* 行動呼籲和視覺化元素 */}
-                              <div className="flex items-center justify-between pt-2 border-t border-white/30 dark:border-slate-700/30">
-                                {/* 項目數量提示 */}
-                                {section.itemCount > 0 && (
-                                  <div className="flex items-center space-x-2">
-                                    <div className={`p-1.5 ${colorScheme.accent} rounded-lg`}>
-                                      <Sparkles className={`w-3.5 h-3.5 ${colorScheme.icon}`} />
-                                    </div>
-                                    <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                                      {section.itemCount} 個項目
-                                    </span>
-                                  </div>
-                                )}
-                                
-                                {/* 進度條視覺化（根據章節類型顯示不同進度） */}
-                                {(() => {
-                                  // 根據章節標題判斷進度類型
-                                  const isGoalSection = section.title.includes('目標');
-                                  const isSuggestionSection = section.title.includes('建議') || section.title.includes('調整');
-                                  
-                                  if (isGoalSection && section.keyPoints.numbers.length > 0) {
-                                    // 目標進度：提取百分比
-                                    const percentageMatch = section.keyPoints.numbers.find(n => n.includes('%'));
-                                    if (percentageMatch) {
-                                      const percentage = parseFloat(percentageMatch.replace('%', ''));
-                                      return (
-                                        <div className="flex items-center space-x-2 flex-1 ml-4">
-                                          <div className="flex-1 h-2 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                                            <div 
-                                              className={`h-full ${colorScheme.icon.replace('text-', 'bg-')} rounded-full transition-all duration-500`}
-                                              style={{ width: `${Math.min(percentage, 100)}%` }}
-                                            ></div>
-                                          </div>
-                                          <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 min-w-[3rem] text-right">
-                                            {percentageMatch}
-                                          </span>
-                                        </div>
-                                      );
-                                    }
-                                  }
-                                  
-                                  if (isSuggestionSection && section.itemCount > 0) {
-                                    // 建議數量：顯示進度點
-                                    const maxSuggestions = 5;
-                                    const progress = Math.min((section.itemCount / maxSuggestions) * 100, 100);
-                                    return (
-                                      <div className="flex items-center space-x-2 flex-1 ml-4">
-                                        <div className="flex-1 h-2 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                                          <div 
-                                            className={`h-full ${colorScheme.icon.replace('text-', 'bg-')} rounded-full transition-all duration-500`}
-                                            style={{ width: `${progress}%` }}
-                                          ></div>
-                                        </div>
-                                        <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 min-w-[2rem] text-right">
-                                          {section.itemCount}
-                                        </span>
-                                      </div>
-                                    );
-                                  }
-                                  
-                                  return null;
-                                })()}
-                                
-                                {/* 行動呼籲 */}
-                                <div className="flex items-center space-x-1 ml-auto">
-                                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                                    查看詳情
-                                  </span>
-                                  <ChevronRight className={`w-3.5 h-3.5 ${colorScheme.icon} transition-transform group-hover:translate-x-0.5`} />
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="ml-4 flex-shrink-0">
-                        {isExpanded ? (
-                          <ChevronDown className={`w-5 h-5 ${colorScheme.icon} transition-transform duration-200`} />
-                        ) : (
-                          <ChevronRight className={`w-5 h-5 ${colorScheme.icon} transition-transform duration-200`} />
-                        )}
-                      </div>
-                    </button>
-
-                    {/* 內容區 - 可展開/收合 */}
-                    {isExpanded && (
-                      <div 
-                        className={`px-5 pb-6 animate-in slide-in-from-top-2 duration-300 ${
-                          isEven ? 'pr-8' : 'pl-8'
-                        }`}
-                      >
-                        <div className="mt-4 pt-6 border-t border-white/50 dark:border-slate-700/50">
-                          <div className="prose prose-slate dark:prose-invert max-w-none">
-                            <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-1">
-                              {parseMarkdown(section.content, colorScheme)}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                    section={section}
+                    colorScheme={colorScheme}
+                    isExpanded={isExpanded}
+                    onToggle={() => toggleDetailSection(sectionId)}
+                    parseMarkdown={parseMarkdown}
+                  />
                 );
               })}
             </div>
