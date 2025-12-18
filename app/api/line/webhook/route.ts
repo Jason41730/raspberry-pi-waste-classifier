@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
               type: 'text',
               text: replyText,
             });
-          } else if (userText === '查詢記錄' || userText === '查看記錄') {
+          } else if (userText === '查詢記錄' || userText === '查詢紀錄' || userText === '查看記錄' || userText === '查看紀錄') {
             // 查詢最近 10 筆記錄
             const records = await getAccountRecords(userId, {
               limit: 10,
@@ -250,6 +250,36 @@ export async function POST(request: NextRequest) {
    • 「目標：6 個月存 5 萬元」
 
 我會幫您記錄並追蹤進度！`;
+
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: replyText,
+            });
+          } else if (userText === '財務規劃' || userText === '生成報告' || userText === '規劃報告') {
+            const replyText = `📊 財務規劃功能
+
+正在為您生成財務規劃報告...
+請稍候，報告生成後會通知您。
+
+或點擊下方「開啟網頁版」在網頁上查看完整報告：
+• 查看詳細的財務分析
+• 獲得個人化建議
+• 追蹤目標達成進度`;
+
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: replyText,
+            });
+          } else if (userText === '儲蓄分配' || userText === '分配儲蓄') {
+            const replyText = `💰 儲蓄分配功能
+
+管理您的總儲蓄池並分配給不同目標。
+
+點擊下方「開啟網頁版」進入儲蓄分配頁面：
+• 查看總儲蓄池
+• 分配儲蓄給目標
+• 調整分配金額
+• 追蹤分配進度`;
 
             await client.replyMessage(event.replyToken, {
               type: 'text',

@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     // 檢查是否有上傳圖片 URL
     const imageUrl = body.imageUrl;
 
-    // 定義 Rich Menu 結構（2x2 布局，2500 × 1686 像素）
+    // 定義 Rich Menu 結構（3x2 布局，2500 × 1686 像素）
     const richMenu = {
       size: {
         width: 2500,
@@ -36,12 +36,12 @@ export async function POST(request: NextRequest) {
       name: 'Planova 主選單',
       chatBarText: '選單',
       areas: [
-        // 左上：記帳
+        // 第一行：左上 - 記帳
         {
           bounds: {
             x: 0,
             y: 0,
-            width: 1250,
+            width: 833,
             height: 843,
           },
           action: {
@@ -49,12 +49,12 @@ export async function POST(request: NextRequest) {
             text: '記帳',
           },
         },
-        // 右上：查詢記錄
+        // 第一行：中上 - 查詢記錄
         {
           bounds: {
-            x: 1250,
+            x: 833,
             y: 0,
-            width: 1250,
+            width: 833,
             height: 843,
           },
           action: {
@@ -62,25 +62,51 @@ export async function POST(request: NextRequest) {
             text: '查詢記錄',
           },
         },
-        // 左下：設定目標
+        // 第一行：右上 - 查看目標
         {
           bounds: {
-            x: 0,
-            y: 843,
-            width: 1250,
+            x: 1666,
+            y: 0,
+            width: 834,
             height: 843,
           },
           action: {
             type: 'message' as const,
-            text: '設定目標',
+            text: '查看目標',
           },
         },
-        // 右下：開啟網頁版
+        // 第二行：左下 - 財務規劃
         {
           bounds: {
-            x: 1250,
+            x: 0,
             y: 843,
-            width: 1250,
+            width: 833,
+            height: 843,
+          },
+          action: {
+            type: 'message' as const,
+            text: '財務規劃',
+          },
+        },
+        // 第二行：中下 - 儲蓄分配
+        {
+          bounds: {
+            x: 833,
+            y: 843,
+            width: 833,
+            height: 843,
+          },
+          action: {
+            type: 'message' as const,
+            text: '儲蓄分配',
+          },
+        },
+        // 第二行：右下 - 開啟網頁版
+        {
+          bounds: {
+            x: 1666,
+            y: 843,
+            width: 834,
             height: 843,
           },
           action: {
