@@ -7,7 +7,8 @@ import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { Skeleton, SkeletonCard, SkeletonText } from "@/components/ui/Skeleton";
-import NotionStyleReport from "@/components/planning/NotionStyleReport";
+import EnhancedNotionReport from "@/components/planning/EnhancedNotionReport";
+import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import type { LLMPlan } from "@/types";
 import { TrendingUp, Loader2, AlertCircle } from "lucide-react";
 
@@ -182,8 +183,15 @@ export default function PlanningPage() {
           </div>
         </Card>
 
+        {/* Loading Animation (生成中) */}
+        {isLoading && (
+          <Card>
+            <LoadingAnimation message="AI 正在分析您的財務狀況..." />
+          </Card>
+        )}
+
         {/* Initial Loading State */}
-        {isInitialLoading ? (
+        {!isLoading && isInitialLoading ? (
           <div className="space-y-6">
             <SkeletonCard />
             <SkeletonCard />
@@ -193,9 +201,9 @@ export default function PlanningPage() {
               <SkeletonCard />
             </div>
           </div>
-        ) : plan ? (
-          <NotionStyleReport plan={plan} />
-        ) : (
+        ) : !isLoading && plan ? (
+          <EnhancedNotionReport plan={plan} />
+        ) : !isLoading ? (
           <Card>
             <div className="text-center py-12">
               <TrendingUp className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
@@ -205,7 +213,7 @@ export default function PlanningPage() {
               </p>
             </div>
           </Card>
-        )}
+        ) : null}
       </div>
     </Layout>
   );
