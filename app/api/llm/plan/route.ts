@@ -76,8 +76,11 @@ export async function POST(request: NextRequest) {
     const allGoals: FinancialGoal[] = [];
     for (const uid of relatedUserIds) {
       const goals = await getFinancialGoals(uid);
+      console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
       allGoals.push(...goals);
     }
+    
+    console.log(`[Financial Planning] Total goals found: ${allGoals.length} from ${relatedUserIds.length} user(s)`);
     
     // 去重（如果有多個相關用戶有相同目標）
     const goalsMap = new Map<string, FinancialGoal>();
@@ -92,8 +95,15 @@ export async function POST(request: NextRequest) {
     });
     const goals = Array.from(goalsMap.values());
     
+    console.log(`[Financial Planning] Unique goals after deduplication: ${goals.length}`);
+    
     // 如果沒有目標，返回錯誤
     if (goals.length === 0) {
+      console.error('[Financial Planning] No goals found!', {
+        userId,
+        relatedUserIds,
+        allGoalsCount: allGoals.length,
+      });
       return NextResponse.json(
         { error: '尚未設定財務目標，請先建立財務目標' },
         { status: 400 }
