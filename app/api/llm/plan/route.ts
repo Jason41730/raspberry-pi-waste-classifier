@@ -72,43 +72,18 @@ export async function POST(request: NextRequest) {
     allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
     // 從 MongoDB 讀取財務目標（查詢所有相關 user_id 的目標）
-    console.log('[Financial Planning] Before querying goals:', {
-      userId,
-      relatedUserIds,
-      relatedUserIdsCount: relatedUserIds.length,
-    });
-    
+    // 使用與記帳 API 相同的查詢模式
     const allGoals: FinancialGoal[] = [];
-    const queryErrors: Array<{ userId: string; error: string }> = [];
-    
     for (const uid of relatedUserIds) {
-      console.log(`[Financial Planning] Querying goals for userId: ${uid} (type: ${typeof uid})`);
       try {
         const goals = await getFinancialGoals(uid);
-        console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
-        if (goals.length > 0) {
-          console.log(`[Financial Planning] Goal details for ${uid}:`, goals.map(g => ({
-            id: g.id,
-            name: g.goalName,
-            targetAmount: g.targetAmount,
-            userId: g.userId,
-            userIdType: typeof g.userId,
-          })));
-        }
         allGoals.push(...goals);
       } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        console.error(`[Financial Planning] Error querying goals for ${uid}:`, errorMsg);
-        queryErrors.push({ userId: uid, error: errorMsg });
-        // 繼續查詢其他用戶的目標，不中斷
+        // 如果查詢失敗，記錄錯誤但繼續查詢其他用戶
+        console.error(`[Financial Planning] Error querying goals for ${uid}:`, error);
+        // 不中斷，繼續查詢其他用戶的目標
       }
     }
-    
-    // 記錄查詢結果
-    console.log('[Financial Planning] Goals query summary:', {
-      totalGoalsFound: allGoals.length,
-      queryErrors: queryErrors.length > 0 ? queryErrors : undefined,
-    });
     
     // 去重（如果有多個相關用戶有相同目標）
     const goalsMap = new Map<string, FinancialGoal>();
@@ -123,64 +98,12 @@ export async function POST(request: NextRequest) {
     });
     const goals = Array.from(goalsMap.values());
     
-    // 調試日誌
-    console.log('[Financial Planning API] Debug info:', {
-      userId,
-      relatedUserIds,
-      totalGoalsFound: allGoals.length,
-      uniqueGoalsCount: goals.length,
-      recordsCount: allRecords.length,
-      goalDetails: goals.map(g => ({
-        id: g.id,
-        name: g.goalName,
-        targetAmount: g.targetAmount,
-        currentSaved: g.currentSavedAmount,
-        userId: g.userId,
-      })),
-    });
-    
-    // 如果沒有目標，提供更詳細的錯誤信息
+    // 如果沒有目標，返回錯誤
     if (goals.length === 0) {
-      const debugInfo = {
-        userId,
-        relatedUserIds,
-        allGoalsCount: allGoals.length,
-        recordsCount: allRecords.length,
-      };
-      
-      console.error('[Financial Planning] No goals found!', debugInfo);
-      
-      // 嘗試直接查詢一次，看看是否有目標
-      let directGoals: FinancialGoal[] = [];
-      try {
-        directGoals = await getFinancialGoals(userId);
-        console.error('[Financial Planning] Direct query result:', {
-          directGoalsCount: directGoals.length,
-          directGoals: directGoals.map(g => ({
-            id: g.id,
-            name: g.goalName,
-            userId: g.userId,
-          })),
-        });
-      } catch (error) {
-        console.error('[Financial Planning] Direct query failed:', error);
-      }
-      
-      // 返回詳細的錯誤信息給前端
-      const errorResponse = {
-        error: '尚未設定財務目標，請先建立財務目標',
-        debug: {
-          ...debugInfo,
-          directGoalsCount: directGoals.length,
-          queryErrors: queryErrors.length > 0 ? queryErrors : undefined,
-          suggestion: directGoals.length > 0 
-            ? '目標存在但 userId 不匹配，請檢查使用者對應設定'
-            : '請前往目標頁面建立財務目標',
-        },
-      };
-      
-      console.error('[Financial Planning] Returning error response:', errorResponse);
-      return NextResponse.json(errorResponse, { status: 400 });
+      return NextResponse.json(
+        { error: '尚未設定財務目標，請先建立財務目標' },
+        { status: 400 }
+      );
     }
 
     // 生成財務規劃
