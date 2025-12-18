@@ -105,102 +105,27 @@ export async function getFinancialGoal(
 export async function addFinancialGoal(
   goal: Omit<FinancialGoal, 'id' | 'createdAt'>
 ): Promise<FinancialGoal> {
-  console.log('[addFinancialGoal] Entry with goal:', {
-    userId: goal.userId,
-    userIdType: typeof goal.userId,
-    goalName: goal.goalName,
-    targetAmount: goal.targetAmount,
-  });
-  
   const db = await getDb();
   const collection = db.collection(COLLECTIONS.FINANCIAL_GOALS);
 
   const now = new Date();
   
-  // 參考記帳記錄的保存方式：直接創建對象，明確設置所有字段
-  const goalDoc: any = {
-    userId: goal.userId, // 確保 userId 是字符串
+  // 與記帳記錄完全一致的保存方式：創建完整的 FinancialGoal 對象
+  const newGoal: FinancialGoal = {
+    userId: String(goal.userId), // 確保 userId 是字符串類型
     goalName: goal.goalName,
     targetAmount: goal.targetAmount,
     currentSavedAmount: goal.currentSavedAmount,
     targetDate: goal.targetDate instanceof Date ? goal.targetDate : new Date(goal.targetDate),
+    id: '', // 將由 MongoDB 生成
     createdAt: now,
   };
-  
-  console.log('[addFinancialGoal] MongoDB document to insert:', {
-    userId: goalDoc.userId,
-    userIdType: typeof goalDoc.userId,
-    goalName: goalDoc.goalName,
-    targetDate: goalDoc.targetDate,
-    fullDoc: JSON.stringify(goalDoc, null, 2),
-  });
 
-  try {
-    const result = await collection.insertOne(goalDoc);
-    console.log('[addFinancialGoal] Insert result:', {
-      insertedId: result.insertedId?.toString(),
-      acknowledged: result.acknowledged,
-    });
-    
-    if (!result.acknowledged) {
-      throw new Error('Failed to insert goal: operation not acknowledged');
-    }
-    
-    // 驗證目標是否真的保存了（使用 userId 和 insertedId 雙重查詢）
-    const verifyGoal = await collection.findOne({ 
-      _id: result.insertedId,
-      userId: goalDoc.userId 
-    });
-    
-    console.log('[addFinancialGoal] Verification query result:', {
-      found: !!verifyGoal,
-      queryUserId: goalDoc.userId,
-      verifiedUserId: verifyGoal?.userId,
-      verifiedUserIdType: typeof verifyGoal?.userId,
-      goalName: verifyGoal?.goalName,
-    });
-    
-    if (!verifyGoal) {
-      // 如果驗證查詢失敗，嘗試直接使用插入的數據構建結果
-      console.warn('[addFinancialGoal] Verification query returned null, using inserted data');
-      const fallbackGoal = fromMongoDB({ ...goalDoc, _id: result.insertedId });
-      console.log('[addFinancialGoal] Fallback goal:', {
-        id: fallbackGoal.id,
-        userId: fallbackGoal.userId,
-        userIdType: typeof fallbackGoal.userId,
-        goalName: fallbackGoal.goalName,
-      });
-      return fallbackGoal;
-    }
-    
-    // 使用 fromMongoDB 轉換
-    const savedGoal = fromMongoDB(verifyGoal);
-    console.log('[addFinancialGoal] Saved goal:', {
-      id: savedGoal.id,
-      userId: savedGoal.userId,
-      userIdType: typeof savedGoal.userId,
-      goalName: savedGoal.goalName,
-    });
-    
-    // 再次驗證：使用 userId 查詢所有目標，確認新目標在列表中
-    const allUserGoals = await collection.find({ userId: goalDoc.userId }).toArray();
-    console.log('[addFinancialGoal] All goals for userId after insert:', {
-      userId: goalDoc.userId,
-      totalGoals: allUserGoals.length,
-      goalIds: allUserGoals.map(g => g._id?.toString()),
-      newGoalInList: allUserGoals.some(g => g._id?.toString() === result.insertedId?.toString()),
-    });
-    
-    return savedGoal;
-  } catch (error) {
-    console.error('[addFinancialGoal] Error inserting goal:', error);
-    console.error('[addFinancialGoal] Error details:', {
-      message: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-      goalDoc: JSON.stringify(goalDoc, null, 2),
-    });
-    throw error;
-  }
+  // 使用 toMongoDB 轉換（與記帳記錄一致）
+  const result = await collection.insertOne(toMongoDB(newGoal));
+  
+  // 使用 fromMongoDB 轉換返回（與記帳記錄一致）
+  return fromMongoDB({ ...newGoal, _id: result.insertedId });
 }
 
 /**
