@@ -13,6 +13,7 @@ import PieChart from "@/components/charts/PieChart";
 import type { AccountRecord, FinancialGoal } from "@/types";
 import { TrendingUp, TrendingDown, DollarSign, Target } from "lucide-react";
 import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
+import ErrorAlert from "@/components/ui/ErrorAlert";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function DashboardPage() {
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     // 使用 NextAuth session
@@ -29,6 +31,7 @@ export default function DashboardPage() {
     }
 
     setIsLoading(true);
+    setError(null); // 清除之前的錯誤
     try {
       // 從 API 載入記錄（包含 LINE Bot 記錄）
       const userRecords = await fetchRecords();
@@ -44,12 +47,17 @@ export default function DashboardPage() {
       } else {
         console.error("Failed to load goals:", goalsResponse.status);
         setGoals([]);
+        if (goalsResponse.status !== 401) {
+          setError('載入財務目標時發生錯誤，請稍後再試');
+        }
       }
     } catch (error) {
       console.error('Failed to load data:', error);
       // 如果 API 失敗，顯示錯誤訊息
       if (error instanceof Error && error.message === 'Unauthorized') {
         router.push('/login');
+      } else {
+        setError('載入數據時發生錯誤，請稍後再試');
       }
     } finally {
       setIsLoading(false);
@@ -59,12 +67,25 @@ export default function DashboardPage() {
   useEffect(() => {
     loadData();
 
-    // 當頁面獲得焦點時重新載入數據（用戶從其他頁面返回時）
-    const handleFocus = () => {
-      loadData();
+    // 當頁面從隱藏變為可見時自動刷新數據（例如用戶從 LINE Bot 返回）
+    let lastRefreshTime = Date.now();
+    const MIN_REFRESH_INTERVAL = 5000; // 最少 5 秒間隔，避免頻繁刷新
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        const now = Date.now();
+        // 只有在距離上次刷新超過 5 秒時才刷新
+        if (now - lastRefreshTime >= MIN_REFRESH_INTERVAL) {
+          lastRefreshTime = now;
+          loadData();
+        }
+      }
     };
-    window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
@@ -125,6 +146,13 @@ export default function DashboardPage() {
           <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">儀表板</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">查看您的財務概況</p>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <Card>
+            <ErrorAlert message={error} onDismiss={() => setError(null)} />
+          </Card>
+        )}
 
         {/* Loading State */}
         {isLoading ? (

@@ -9,8 +9,9 @@ import Button from "@/components/ui/Button";
 import { Skeleton, SkeletonCard, SkeletonText } from "@/components/ui/Skeleton";
 import EnhancedNotionReport from "@/components/planning/EnhancedNotionReport";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
+import ErrorAlert from "@/components/ui/ErrorAlert";
 import type { LLMPlan } from "@/types";
-import { TrendingUp, Loader2, AlertCircle } from "lucide-react";
+import { TrendingUp, Loader2 } from "lucide-react";
 
 export default function PlanningPage() {
   const router = useRouter();
@@ -140,15 +141,7 @@ export default function PlanningPage() {
         {/* Error Message */}
         {error && (
           <Card>
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <div className="flex items-start space-x-3">
-                <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
-                <div>
-                  <p className="text-sm text-red-800 font-medium">錯誤</p>
-                  <p className="text-sm text-red-700 mt-1">{error}</p>
-                </div>
-              </div>
-            </div>
+            <ErrorAlert message={error} onDismiss={() => setError(null)} />
           </Card>
         )}
 

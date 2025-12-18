@@ -16,7 +16,7 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed left-0 top-16 w-64 h-[calc(100vh-4rem)] bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 transition-colors overflow-y-auto z-40">
+    <aside className="fixed left-0 top-20 w-64 h-[calc(100vh-5rem)] bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 transition-colors overflow-y-auto z-40">
       <nav className="px-4 space-y-1 pt-6">
         {navigation.map((item) => {
           const Icon = item.icon;

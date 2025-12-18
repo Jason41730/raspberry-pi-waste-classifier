@@ -38,7 +38,67 @@ interface EnhancedNotionReportProps {
   plan: LLMPlan;
 }
 
+/**
+ * 驗證財務規劃數據的合理性
+ */
+function validatePlanData(plan: LLMPlan): { isValid: boolean; warnings: string[] } {
+  const warnings: string[] = [];
+  
+  // 驗證儲蓄率範圍：0-100%
+  const savingsRate = plan.assumptions?.savingsRate ?? 0;
+  if (savingsRate < 0 || savingsRate > 100) {
+    warnings.push(`儲蓄率異常：${savingsRate.toFixed(1)}%（應在 0-100% 之間）`);
+  }
+  
+  // 驗證每週支出必須為正數
+  const weeklySpending = plan.assumptions?.weeklySpending ?? 0;
+  if (weeklySpending < 0) {
+    warnings.push(`每週支出異常：NT$ ${weeklySpending.toLocaleString()}（應為正數）`);
+  }
+  
+  // 驗證行為調整建議
+  const adjustments = plan.assumptions?.behaviorAdjustments || [];
+  adjustments.forEach((adj, index) => {
+    if (adj.reduction < 0) {
+      warnings.push(`建議 ${index + 1} 的減少金額異常：NT$ ${adj.reduction.toLocaleString()}（應為正數）`);
+    }
+    if (adj.daysSaved < 0) {
+      warnings.push(`建議 ${index + 1} 的提前天數異常：${adj.daysSaved} 天（應為正數）`);
+    }
+  });
+  
+  // 驗證日期（如果有的話）
+  if (plan.createdAt) {
+    const createdAt = new Date(plan.createdAt);
+    if (isNaN(createdAt.getTime())) {
+      warnings.push('創建日期無效');
+    }
+  }
+  
+  return {
+    isValid: warnings.length === 0,
+    warnings,
+  };
+}
+
 export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps) {
+  // 驗證數據
+  const validation = validatePlanData(plan);
+  
+  // 如果數據異常，使用安全的預設值
+  const safePlan: LLMPlan = {
+    ...plan,
+    assumptions: {
+      ...plan.assumptions,
+      savingsRate: Math.max(0, Math.min(100, plan.assumptions?.savingsRate ?? 0)),
+      weeklySpending: Math.max(0, plan.assumptions?.weeklySpending ?? 0),
+      behaviorAdjustments: (plan.assumptions?.behaviorAdjustments || []).map(adj => ({
+        ...adj,
+        reduction: Math.max(0, adj.reduction),
+        daysSaved: Math.max(0, adj.daysSaved),
+      })),
+    },
+  };
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['summary', 'charts']));
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [isLoadingCharts, setIsLoadingCharts] = useState(true);
@@ -268,7 +328,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
               <Quote className="w-4 h-4 text-blue-400" />
             </div>
             <p className="text-gray-800 dark:text-gray-200 leading-relaxed text-base font-medium">
-              {plan.planSummary}
+              {safePlan.planSummary}
             </p>
           </div>
         </div>
@@ -323,7 +383,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       </div>
 
       {/* 行為調整建議 - 改進的卡片設計 */}
-      {plan.assumptions.behaviorAdjustments && plan.assumptions.behaviorAdjustments.length > 0 && (
+      {safePlan.assumptions.behaviorAdjustments && safePlan.assumptions.behaviorAdjustments.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -334,7 +394,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {plan.assumptions.behaviorAdjustments.map((adjustment, index) => (
+            {safePlan.assumptions.behaviorAdjustments.map((adjustment, index) => (
               <div
                 key={index}
                 className="group relative bg-white dark:bg-slate-800 rounded-lg border-2 border-gray-200 dark:border-slate-700 p-5 hover:shadow-xl hover:border-planova-cadetBlue dark:hover:border-planova-cadetBlue transition-all duration-300 hover:-translate-y-1"
@@ -389,11 +449,11 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         
         {/* 將詳細報告內容卡片化 */}
         <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
-          <div className="prose prose-slate dark:prose-invert max-w-none">
-            <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
-              {parseMarkdown(plan.planDetail)}
-            </div>
+        <div className="prose prose-slate dark:prose-invert max-w-none">
+          <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
+            {parseMarkdown(safePlan.planDetail)}
           </div>
+        </div>
         </div>
       </div>
 
@@ -407,7 +467,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">每週支出</span>
           </div>
           <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            NT$ {(plan.assumptions?.weeklySpending ?? 0).toLocaleString()}
+            NT$ {(safePlan.assumptions?.weeklySpending ?? 0).toLocaleString()}
           </p>
         </div>
         <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border border-blue-200 dark:border-blue-800 p-5">
@@ -418,59 +478,82 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">儲蓄率</span>
           </div>
           <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {(plan.assumptions?.savingsRate ?? 0).toFixed(1)}%
+            {(safePlan.assumptions?.savingsRate ?? 0).toFixed(1)}%
           </p>
         </div>
-        {/* 第三個卡片：改為更有意義的指標 */}
+        {/* 第三個卡片：每週儲蓄金額（更直觀的財務指標） */}
         {(() => {
-          const adjustments = plan.assumptions.behaviorAdjustments || [];
-          // 計算總節省金額（所有建議的每週減少金額加總）
-          const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
-          // 計算最快達成時間（最小的 daysSaved）
-          const fastestDaysSaved = adjustments.length > 0 
-            ? Math.min(...adjustments.map(adj => adj.daysSaved))
-            : null;
+          const weeklySpending = safePlan.assumptions?.weeklySpending ?? 0;
+          const savingsRate = safePlan.assumptions?.savingsRate ?? 0;
           
-          // 如果有建議，顯示總節省金額；否則顯示最快達成時間或預設值
-          const displayValue = totalWeeklyReduction > 0 
-            ? `NT$ ${totalWeeklyReduction.toLocaleString()}`
-            : fastestDaysSaved !== null
-            ? `${fastestDaysSaved} 天`
-            : '0';
+          // 計算每週儲蓄金額 = 每週支出 / (1 - 儲蓄率) * 儲蓄率
+          // 或者更簡單：如果儲蓄率已知，可以用儲蓄率反推每週收入，然後計算儲蓄
+          // 但我們沒有每週收入，所以用儲蓄率來估算
+          // 儲蓄率 = (收入 - 支出) / 收入 * 100
+          // 如果儲蓄率是 92.7%，表示支出只佔收入的 7.3%
+          // 每週收入 ≈ 每週支出 / (1 - 儲蓄率/100)
+          // 每週儲蓄 = 每週收入 - 每週支出
           
-          const displayLabel = totalWeeklyReduction > 0
-            ? '每週總節省'
-            : fastestDaysSaved !== null
-            ? '最快達成'
-            : '建議數量';
+          let weeklySavings = 0;
+          let displayLabel = '每週儲蓄';
+          let displaySubtext = '預估金額';
           
-          const displaySubtext = totalWeeklyReduction > 0
-            ? '所有建議加總'
-            : fastestDaysSaved !== null
-            ? '最快可提前天數'
-            : '調整建議數';
+          // 邊界檢查：儲蓄率必須在合理範圍內（0-100%），且每週支出必須大於 0
+          if (savingsRate > 0 && savingsRate < 100 && weeklySpending > 0) {
+            // 反推每週收入
+            const weeklyIncome = weeklySpending / (1 - savingsRate / 100);
+            weeklySavings = weeklyIncome - weeklySpending;
+            
+            // 合理性驗證：如果計算結果異常（儲蓄超過收入的 99%），視為數據異常
+            if (weeklySavings > weeklyIncome * 0.99) {
+              // 數據異常，使用備選方案
+              const adjustments = safePlan.assumptions.behaviorAdjustments || [];
+              const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
+              
+              if (totalWeeklyReduction > 0) {
+                weeklySavings = totalWeeklyReduction;
+                displayLabel = '每週總節省';
+                displaySubtext = '所有建議加總';
+              } else {
+                displayLabel = '建議數量';
+                displaySubtext = '調整建議數';
+                weeklySavings = adjustments.length;
+              }
+            } else {
+              displaySubtext = '收入 - 支出';
+            }
+          } else {
+            // 如果沒有儲蓄率數據，顯示建議數量作為備選
+            const adjustments = safePlan.assumptions.behaviorAdjustments || [];
+            const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
+            
+            if (totalWeeklyReduction > 0) {
+              weeklySavings = totalWeeklyReduction;
+              displayLabel = '每週總節省';
+              displaySubtext = '所有建議加總';
+            } else {
+              displayLabel = '建議數量';
+              displaySubtext = '調整建議數';
+              weeklySavings = adjustments.length;
+            }
+          }
           
           return (
             <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg border border-purple-200 dark:border-purple-800 p-5">
               <div className="flex items-center space-x-2 mb-3">
                 <div className="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
-                  {totalWeeklyReduction > 0 ? (
-                    <DollarSign className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                  ) : fastestDaysSaved !== null ? (
-                    <Calendar className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                  ) : (
-                    <CheckCircle2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                  )}
+                  <DollarSign className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                 </div>
                 <div className="flex-1">
                   <span className="text-sm font-medium text-gray-700 dark:text-gray-300 block">{displayLabel}</span>
-                  {displaySubtext && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{displaySubtext}</span>
-                  )}
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{displaySubtext}</span>
                 </div>
               </div>
               <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-                {displayValue}
+                {displayLabel === '建議數量' 
+                  ? weeklySavings.toLocaleString()
+                  : `NT$ ${Math.round(weeklySavings).toLocaleString()}`
+                }
               </p>
             </div>
           );
