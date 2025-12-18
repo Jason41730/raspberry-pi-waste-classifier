@@ -368,7 +368,32 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     }));
 
   // 解析 Markdown 並支援更多格式
-  const parseMarkdown = (text: string, cardColor?: string) => {
+  const parseMarkdown = (text: string, cardColorScheme?: { bg: string; border: string; icon: string; accent: string }) => {
+    // 從 colorScheme 提取顏色用於螢光筆
+    const getHighlightColor = () => {
+      if (!cardColorScheme) {
+        // 預設黃色（Notion 風格）
+        return 'bg-yellow-300/80 dark:bg-yellow-800/60';
+      }
+      
+      // 根據卡片顏色選擇對應的淡色背景
+      if (cardColorScheme.bg.includes('blue')) {
+        return 'bg-blue-200/70 dark:bg-blue-800/50';
+      } else if (cardColorScheme.bg.includes('purple')) {
+        return 'bg-purple-200/70 dark:bg-purple-800/50';
+      } else if (cardColorScheme.bg.includes('emerald')) {
+        return 'bg-emerald-200/70 dark:bg-emerald-800/50';
+      } else if (cardColorScheme.bg.includes('amber')) {
+        return 'bg-amber-200/70 dark:bg-amber-800/50';
+      } else if (cardColorScheme.bg.includes('indigo')) {
+        return 'bg-indigo-200/70 dark:bg-indigo-800/50';
+      }
+      
+      // 預設黃色
+      return 'bg-yellow-300/80 dark:bg-yellow-800/60';
+    };
+    
+    const highlightBg = getHighlightColor();
     const lines = text.split('\n');
     const elements: React.ReactElement[] = [];
     let currentList: string[] = [];
@@ -414,7 +439,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       return highlighted;
     };
 
-    const flushList = (cardColor?: string) => {
+    const flushList = (cardColorScheme?: { bg: string; border: string; icon: string; accent: string }) => {
       if (currentList.length > 0) {
         // 流暢的列表樣式 - 減少卡片感，更活潑
         elements.push(
@@ -428,7 +453,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
               itemText = autoHighlightKeywords(itemText);
               const parts = itemText.split(/(\*\*.*?\*\*|`.*?`|==.*?==)/g);
               // 使用卡片顏色或預設藍色
-              const triangleColor = cardColor || 'text-planova-cadetBlue dark:text-planova-cadetBlueLight';
+              const triangleColor = cardColorScheme?.icon || 'text-planova-cadetBlue dark:text-planova-cadetBlueLight';
               return (
                 <li key={i} className="flex items-start space-x-3 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px] group pl-3 pr-2 hover:bg-gray-50/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-200 py-2 -ml-3">
                   <span className={`${triangleColor} mt-1.5 flex-shrink-0 font-bold text-lg group-hover:scale-125 group-hover:translate-x-0.5 transition-transform`}>▸</span>
@@ -448,10 +473,10 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                           </code>
                         );
                       }
-                      // 螢光筆標記（==文字==）- Notion 風格（淡黃色背景，無邊框）
+                      // 螢光筆標記（==文字==）- 使用卡片顏色或預設黃色
                       if (part.startsWith('==') && part.endsWith('==')) {
                         return (
-                          <mark key={j} className="bg-yellow-200/60 dark:bg-yellow-900/40 text-gray-900 dark:text-gray-100 px-1 py-0.5 rounded font-normal not-italic">
+                          <mark key={j} className={`${highlightBg} text-gray-900 dark:text-gray-100 px-1.5 py-0.5 rounded font-medium not-italic shadow-sm`}>
                             {part.slice(2, -2)}
                           </mark>
                         );
@@ -500,10 +525,10 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                   </code>
                 );
               }
-              // 螢光筆標記（==文字==）- Notion 風格（淡黃色背景，無邊框）
+              // 螢光筆標記（==文字==）- 使用卡片顏色或預設黃色
               if (part.startsWith('==') && part.endsWith('==')) {
                 return (
-                  <mark key={i} className="bg-yellow-200/60 dark:bg-yellow-900/40 text-gray-900 dark:text-gray-100 px-1 py-0.5 rounded font-normal not-italic">
+                  <mark key={i} className={`${highlightBg} text-gray-900 dark:text-gray-100 px-1.5 py-0.5 rounded font-medium not-italic shadow-sm`}>
                     {part.slice(2, -2)}
                   </mark>
                 );
@@ -551,7 +576,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
       // Callout（引用框）
       if (trimmedLine.startsWith('> ')) {
-        flushList(cardColor);
+        flushList(cardColorScheme);
         flushParagraph();
         if (!inCallout) {
           inCallout = true;
@@ -561,7 +586,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // H2 標題（##）
       else if (trimmedLine.startsWith('## ')) {
-        flushList(cardColor);
+        flushList(cardColorScheme);
         flushParagraph();
         flushCallout();
         const title = trimmedLine.replace('## ', '');
@@ -578,7 +603,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // H3 標題（###）
       else if (trimmedLine.startsWith('### ')) {
-        flushList(cardColor);
+        flushList(cardColorScheme);
         flushParagraph();
         flushCallout();
         const title = trimmedLine.replace('### ', '');
@@ -591,7 +616,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // 分隔線（---）
       else if (trimmedLine === '---' || trimmedLine === '***') {
-        flushList(cardColor);
+        flushList(cardColorScheme);
         flushParagraph();
         flushCallout();
         elements.push(<NotionDivider key={`divider-${index}`} />);
@@ -605,19 +630,19 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       }
       // 空行
       else if (!trimmedLine) {
-        flushList(cardColor);
+        flushList(cardColorScheme);
         flushParagraph();
         flushCallout();
       }
       // 普通段落
       else {
-        flushList(cardColor);
+        flushList(cardColorScheme);
         flushCallout();
         currentParagraph.push(trimmedLine);
       }
     });
 
-    flushList();
+    flushList(cardColorScheme);
     flushParagraph();
     flushCallout();
 
@@ -1126,7 +1151,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                         <div className="mt-4 pt-6 border-t border-white/50 dark:border-slate-700/50">
                           <div className="prose prose-slate dark:prose-invert max-w-none">
                             <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-1">
-                              {parseMarkdown(section.content, colorScheme.icon)}
+                              {parseMarkdown(section.content, colorScheme)}
                             </div>
                           </div>
                         </div>
