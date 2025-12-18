@@ -207,4 +207,3 @@ describe('LINE Bot Carousel', () => {
     });
   });
 });
-

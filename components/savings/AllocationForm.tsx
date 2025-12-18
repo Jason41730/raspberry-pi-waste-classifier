@@ -306,4 +306,3 @@ export default function AllocationForm({
     </Card>
   );
 }
-

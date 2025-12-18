@@ -93,4 +93,3 @@ export default function LoadingAnimation({ message }: LoadingAnimationProps) {
     </div>
   );
 }
-

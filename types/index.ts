@@ -59,20 +59,3 @@ export interface LLMPlan {
   }>; // 已達成的目標（如果有的話）
   createdAt: Date;
 }
-
-/**
- * 總儲蓄池摘要
- */
-export interface SavingsSummary {
-  totalSavings: number;        // 總儲蓄（收入 - 支出）
-  allocatedSavings: number;     // 已分配給目標的儲蓄
-  unallocatedSavings: number;   // 未分配的儲蓄
-  goals: Array<{
-    id: string;
-    goalName: string;
-    allocatedAmount: number;    // 已分配給該目標的金額
-    targetAmount: number;
-    progress: number;            // 進度百分比
-  }>;
-}
-

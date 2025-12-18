@@ -41,17 +41,37 @@ const TYPE_EMOJI_MAP: Record<string, string> = {
 };
 
 /**
- * 生成圖片 URL（簡化版本）
+ * 預設圖片庫（財務相關主題）
+ * 根據不同類別提供視覺差異
+ */
+const DEFAULT_IMAGES: string[] = [
+  // 通用財務圖片
+  'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=600&fit=crop', // 計算機/文件
+  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=600&fit=crop', // 圖表/分析
+  'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&h=600&fit=crop', // 財務規劃
+  'https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=800&h=600&fit=crop', // 金錢/硬幣
+  'https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?w=800&h=600&fit=crop', // 儲蓄/目標
+  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=600&fit=crop', // 預算/規劃
+];
+
+/**
+ * 根據 Emoji 選擇對應的預設圖片
  * 
- * 目前使用預設圖片，避免不穩定的圖片生成服務
- * 未來可以：
- * 1. 預先準備每個 Emoji 的圖片，上傳到 CDN
- * 2. 使用專門的 Emoji 圖片服務
+ * 使用 Emoji 的 hash 值來選擇圖片，確保相同 Emoji 總是選擇同一張圖片
+ * 這樣既保持了語義化邏輯，又提供了視覺差異
  */
 function generateEmojiImageUrl(emoji: string): string {
-  // 使用預設圖片（穩定可靠）
-  // 未來可以根據 Emoji 選擇對應的預設圖片
-  return 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=600&fit=crop';
+  // 簡單的 hash 函數：將 Emoji 轉換為數字
+  let hash = 0;
+  for (let i = 0; i < emoji.length; i++) {
+    const char = emoji.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  
+  // 使用 hash 選擇圖片（確保是正數）
+  const index = Math.abs(hash) % DEFAULT_IMAGES.length;
+  return DEFAULT_IMAGES[index];
 }
 
 /**

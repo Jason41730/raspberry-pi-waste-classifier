@@ -1230,4 +1230,3 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     </div>
   );
 }
-

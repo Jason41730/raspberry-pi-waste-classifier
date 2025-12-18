@@ -837,4 +837,3 @@ ${robustnessHints}
     return createFallbackPlan(stats, cleanGoals);
   }
 }
-

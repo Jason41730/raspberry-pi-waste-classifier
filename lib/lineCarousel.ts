@@ -130,8 +130,7 @@ export function createGoalsCarousel(
 
     // 文字：進度 | 目前/目標金額 | 完成日期（最多 120 字元）
     const targetDateText = formatDate(goal.targetDate);
-    const text = `進度 ${progressText} | ${currentAmountText}/${targetAmountText} | ${targetDateText}`.slice(0, 120);
-
+    
     // 根據進度生成合適的圖片
     const thumbnailImageUrl = getGoalImageUrl({
       progress,
@@ -165,8 +164,8 @@ export function createGoalsCarousel(
     altText: `您的財務目標（共 ${goals.length} 個）`,
     template: {
       type: 'carousel',
-      columns,
     },
   };
 }
+
 

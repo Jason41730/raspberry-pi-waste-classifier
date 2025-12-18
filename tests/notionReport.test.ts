@@ -120,4 +120,3 @@ describe('Notion Style Report Features', () => {
     });
   });
 });
-
