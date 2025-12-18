@@ -142,17 +142,39 @@ export async function addFinancialGoal(
       acknowledged: result.acknowledged,
     });
     
-    // 驗證目標是否真的保存了
-    const verifyGoal = await collection.findOne({ _id: result.insertedId });
+    if (!result.acknowledged) {
+      throw new Error('Failed to insert goal: operation not acknowledged');
+    }
+    
+    // 驗證目標是否真的保存了（使用 userId 和 insertedId 雙重查詢）
+    const verifyGoal = await collection.findOne({ 
+      _id: result.insertedId,
+      userId: goalDoc.userId 
+    });
+    
     console.log('[addFinancialGoal] Verification query result:', {
       found: !!verifyGoal,
+      queryUserId: goalDoc.userId,
       verifiedUserId: verifyGoal?.userId,
       verifiedUserIdType: typeof verifyGoal?.userId,
       goalName: verifyGoal?.goalName,
     });
     
+    if (!verifyGoal) {
+      // 如果驗證查詢失敗，嘗試直接使用插入的數據構建結果
+      console.warn('[addFinancialGoal] Verification query returned null, using inserted data');
+      const fallbackGoal = fromMongoDB({ ...goalDoc, _id: result.insertedId });
+      console.log('[addFinancialGoal] Fallback goal:', {
+        id: fallbackGoal.id,
+        userId: fallbackGoal.userId,
+        userIdType: typeof fallbackGoal.userId,
+        goalName: fallbackGoal.goalName,
+      });
+      return fallbackGoal;
+    }
+    
     // 使用 fromMongoDB 轉換
-    const savedGoal = fromMongoDB(verifyGoal!);
+    const savedGoal = fromMongoDB(verifyGoal);
     console.log('[addFinancialGoal] Saved goal:', {
       id: savedGoal.id,
       userId: savedGoal.userId,
@@ -160,9 +182,23 @@ export async function addFinancialGoal(
       goalName: savedGoal.goalName,
     });
     
+    // 再次驗證：使用 userId 查詢所有目標，確認新目標在列表中
+    const allUserGoals = await collection.find({ userId: goalDoc.userId }).toArray();
+    console.log('[addFinancialGoal] All goals for userId after insert:', {
+      userId: goalDoc.userId,
+      totalGoals: allUserGoals.length,
+      goalIds: allUserGoals.map(g => g._id?.toString()),
+      newGoalInList: allUserGoals.some(g => g._id?.toString() === result.insertedId?.toString()),
+    });
+    
     return savedGoal;
   } catch (error) {
     console.error('[addFinancialGoal] Error inserting goal:', error);
+    console.error('[addFinancialGoal] Error details:', {
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      goalDoc: JSON.stringify(goalDoc, null, 2),
+    });
     throw error;
   }
 }

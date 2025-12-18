@@ -134,14 +134,42 @@ export async function POST(request: NextRequest) {
     console.log('[Goals API] Goal created successfully:', {
       id: goal.id,
       userId: goal.userId,
+      userIdType: typeof goal.userId,
       goalName: goal.goalName,
     });
+    
+    // 驗證：立即查詢所有相關用戶的目標，確認新目標在列表中
+    const relatedUserIds = await getRelatedUserIds(userId);
+    console.log('[Goals API] Verifying goal exists after creation:', {
+      userId,
+      relatedUserIds,
+      createdGoalId: goal.id,
+    });
+    
+    for (const uid of relatedUserIds) {
+      const goals = await getFinancialGoals(uid);
+      const found = goals.some(g => g.id === goal.id);
+      console.log(`[Goals API] Verification for userId ${uid}:`, {
+        totalGoals: goals.length,
+        newGoalFound: found,
+        goalIds: goals.map(g => g.id),
+      });
+    }
 
     return NextResponse.json(goal, { status: 201 });
   } catch (error) {
-    console.error('Error creating goal:', error);
+    console.error('[Goals API] Error creating goal:', error);
+    console.error('[Goals API] Error details:', {
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    });
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { 
+        error: error instanceof Error ? error.message : 'Internal server error',
+        details: process.env.NODE_ENV === 'development' 
+          ? (error instanceof Error ? error.stack : String(error))
+          : undefined
+      },
       { status: 500 }
     );
   }
