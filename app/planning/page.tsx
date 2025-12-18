@@ -71,8 +71,19 @@ export default function PlanningPage() {
         setPlan(data);
         setError(null);
       } else {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({ error: "生成規劃時發生錯誤" }));
+        console.error('[Financial Planning] API Error:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: data.error,
+          debug: data.debug,
+        });
         setError(data.error || "生成規劃時發生錯誤");
+        
+        // 如果有調試信息，也在控制台顯示
+        if (data.debug) {
+          console.error('[Financial Planning] Debug Info:', data.debug);
+        }
       }
     } catch (err) {
       console.error("Error generating plan:", err);
