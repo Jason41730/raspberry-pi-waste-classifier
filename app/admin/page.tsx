@@ -96,7 +96,13 @@ export default function AdminPage() {
 
       if (!response.ok) {
         const data = await response.json();
-        setGenerateResult(`錯誤：${data.error || '生成失敗'}`);
+        const errorMsg = data.error || `HTTP ${response.status}: ${response.statusText}`;
+        setGenerateResult(`❌ 錯誤：${errorMsg}`);
+        console.error('Generate test data failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: data.error,
+        });
         return;
       }
 

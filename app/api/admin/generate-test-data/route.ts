@@ -10,6 +10,7 @@ import { auth } from '@/lib/auth';
 import { addAccountRecord } from '@/lib/accountDb';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
 import { isAdmin } from '@/lib/admin';
+import { getRelatedUserIds } from '@/lib/userMapping';
 
 // 測試資料範本
 const TEST_EXPENSES = [
@@ -65,8 +66,13 @@ export async function POST(request: NextRequest) {
     }
 
     if (!lineUserId || !isAdmin(lineUserId)) {
+      console.error('Admin check failed:', {
+        currentUserId: currentUserId,
+        lineUserId: lineUserId,
+        isAdmin: lineUserId ? isAdmin(lineUserId) : false,
+      });
       return NextResponse.json(
-        { error: 'Forbidden: Admin access required' },
+        { error: 'Forbidden: Admin access required. Please ensure your LINE user_id is in ADMIN_USER_IDS.' },
         { status: 403 }
       );
     }
@@ -74,8 +80,23 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { count = 15, userId } = body;
 
-    // 使用指定的 userId 或當前使用者的 ID
-    const targetUserId = userId || session.user.id;
+    // 取得所有相關的 user_id（支援使用者對應）
+    const relatedUserIds = await getRelatedUserIds(session.user.id);
+    
+    // 使用指定的 userId 或第一個相關的 user_id（優先使用 LINE user_id）
+    let targetUserId = userId;
+    if (!targetUserId) {
+      // 優先使用 LINE user_id，如果沒有則使用 web_user_id
+      targetUserId = lineUserId || relatedUserIds[0] || session.user.id;
+    }
+
+    console.log('Generating test data:', {
+      count,
+      targetUserId,
+      lineUserId,
+      relatedUserIds,
+      sessionUserId: session.user.id,
+    });
 
     // 生成日期範圍（最近 30 天）
     const today = new Date();
@@ -137,9 +158,14 @@ export async function POST(request: NextRequest) {
       records.push(record);
     }
 
+    console.log('Test data generated successfully:', {
+      totalRecords: records.length,
+      targetUserId,
+    });
+
     return NextResponse.json({
       success: true,
-      message: `成功生成 ${records.length} 筆測試記錄`,
+      message: `成功生成 ${records.length} 筆測試記錄（${count} 筆支出 + ${Math.floor(count * 0.2)} 筆收入）`,
       count: records.length,
       userId: targetUserId,
     });
