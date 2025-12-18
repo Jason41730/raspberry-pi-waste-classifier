@@ -399,8 +399,68 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         </div>
       </div>
 
-      {/* Notion Divider */}
-      <NotionDivider />
+      {/* 已達成目標區塊 */}
+      {safePlan.achievedGoals && safePlan.achievedGoals.length > 0 && (
+        <>
+          <div className="bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 dark:from-green-900/20 dark:via-emerald-900/20 dark:to-teal-900/20 rounded-xl p-6 border-l-4 border-green-500 dark:border-green-400 shadow-sm">
+            <div className="flex items-start space-x-4">
+              <div className="p-3 bg-green-100 dark:bg-green-900/40 rounded-lg flex-shrink-0">
+                <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center space-x-2 mb-3">
+                  <h3 className="text-lg font-semibold text-green-900 dark:text-green-100">
+                    已達成目標 🎉
+                  </h3>
+                </div>
+                <div className="space-y-3">
+                  {safePlan.achievedGoals.map((goal, index) => {
+                    const progress = (goal.currentSavedAmount / goal.targetAmount) * 100;
+                    return (
+                      <div
+                        key={goal.id || index}
+                        className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-green-200 dark:border-green-800"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="font-semibold text-gray-900 dark:text-gray-100">
+                            {goal.goalName}
+                          </h4>
+                          <span className="text-sm font-medium text-green-600 dark:text-green-400">
+                            進度 {progress.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
+                          <div className="flex justify-between">
+                            <span>目標金額：</span>
+                            <span className="font-medium">NT$ {goal.targetAmount.toLocaleString()}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>目前儲蓄：</span>
+                            <span className="font-medium text-green-600 dark:text-green-400">
+                              NT$ {goal.currentSavedAmount.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="mt-2 pt-2 border-t border-green-200 dark:border-green-800">
+                            <p className="text-green-700 dark:text-green-300 font-medium">
+                              ✅ 恭喜！此目標已達成！
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-4 italic">
+                  以下將針對尚未達成的目標進行規劃分析。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Notion Divider */}
+          <NotionDivider />
+        </>
+      )}
 
       {/* 可展開的圖表區塊 - Notion Toggle 風格 */}
       <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden shadow-sm hover:shadow-md transition-shadow">

@@ -210,6 +210,16 @@ export async function POST(request: NextRequest) {
     // 生成財務規劃
     const plan = await generateFinancialPlan(userId, allRecords, goalsToPlan);
 
+    // 如果有已達成的目標，將它們添加到 plan 中
+    if (achievedGoals.length > 0) {
+      plan.achievedGoals = achievedGoals.map(g => ({
+        id: g.id,
+        goalName: g.goalName,
+        currentSavedAmount: g.currentSavedAmount,
+        targetAmount: g.targetAmount,
+      }));
+    }
+
     // 儲存到 MongoDB
     const db = await getDb();
     const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
@@ -219,6 +229,7 @@ export async function POST(request: NextRequest) {
       planSummary: plan.planSummary,
       planDetail: plan.planDetail,
       assumptions: plan.assumptions,
+      achievedGoals: plan.achievedGoals || [],
       createdAt: plan.createdAt,
     };
 
@@ -295,6 +306,7 @@ export async function GET(request: NextRequest) {
       planSummary: latestPlan.planSummary,
       planDetail: latestPlan.planDetail,
       assumptions: latestPlan.assumptions,
+      achievedGoals: latestPlan.achievedGoals || [],
       createdAt: new Date(latestPlan.createdAt),
     };
 

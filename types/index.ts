@@ -51,6 +51,12 @@ export interface LLMPlan {
       targetDate: string; // 目標日期
     }[];
   };
+  achievedGoals?: Array<{
+    id: string;
+    goalName: string;
+    currentSavedAmount: number;
+    targetAmount: number;
+  }>; // 已達成的目標（如果有的話）
   createdAt: Date;
 }
 
