@@ -13,12 +13,14 @@ import LineChart from "@/components/charts/LineChart";
 import PieChart from "@/components/charts/PieChart";
 import type { AccountRecord, FinancialGoal } from "@/types";
 import { TrendingUp, TrendingDown, DollarSign, Target } from "lucide-react";
+import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
 
 export default function DashboardPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const loadData = async () => {
     // 使用 NextAuth session
@@ -27,6 +29,7 @@ export default function DashboardPage() {
       return;
     }
 
+    setIsLoading(true);
     try {
       // 從 API 載入記錄（包含 LINE Bot 記錄）
       const userRecords = await fetchRecords();
@@ -42,6 +45,8 @@ export default function DashboardPage() {
       if (error instanceof Error && error.message === 'Unauthorized') {
         router.push('/login');
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -115,6 +120,21 @@ export default function DashboardPage() {
           <p className="text-gray-600 dark:text-gray-400 mt-1">查看您的財務概況</p>
         </div>
 
+        {/* Loading State */}
+        {isLoading ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card>
@@ -234,6 +254,8 @@ export default function DashboardPage() {
             </div>
           </Card>
         </div>
+          </>
+        )}
       </div>
     </Layout>
   );

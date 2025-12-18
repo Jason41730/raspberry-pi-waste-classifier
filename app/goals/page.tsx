@@ -15,6 +15,7 @@ import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import type { FinancialGoal } from "@/types";
 import { Plus, Edit, Trash2, Target } from "lucide-react";
+import { SkeletonCard } from "@/components/ui/Skeleton";
 
 const goalSchema = z.object({
   goalName: z.string().min(1, "請輸入目標名稱"),
@@ -31,6 +32,7 @@ export default function GoalsPage() {
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<FinancialGoal | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const {
     register,
@@ -51,6 +53,7 @@ export default function GoalsPage() {
   const loadGoals = async () => {
     if (!session?.user?.id) return;
     
+    setIsLoading(true);
     try {
       // 先從 API 載入目標
       const response = await fetch("/api/goals", {
@@ -105,6 +108,8 @@ export default function GoalsPage() {
       }
     } catch (error) {
       console.error("Error loading goals:", error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -237,7 +242,12 @@ export default function GoalsPage() {
         </div>
 
         {/* Goals Grid */}
-        {goals.length === 0 ? (
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : goals.length === 0 ? (
           <Card>
             <div className="text-center py-12">
               <Target className="w-16 h-16 text-gray-300 mx-auto mb-4" />

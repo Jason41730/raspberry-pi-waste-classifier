@@ -15,6 +15,7 @@ import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import type { AccountRecord, FinancialGoal } from "@/types";
 import { Plus, Edit, Trash2, Search, Upload, Loader2 } from "lucide-react";
+import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
 
 const expenseCategories = ["飲食", "交通", "購物", "娛樂", "醫療", "教育", "其他"];
 const incomeCategories = ["薪資", "獎金", "投資", "兼職", "禮金", "其他收入"];
@@ -43,6 +44,7 @@ export default function RecordsPage() {
   const [isParsing, setIsParsing] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [recordType, setRecordType] = useState<"income" | "expense">("expense");
 
@@ -89,6 +91,7 @@ export default function RecordsPage() {
   };
 
   const loadRecords = async () => {
+    setIsLoading(true);
     try {
       const records = await fetchRecords();
       setRecords(records);
@@ -98,6 +101,8 @@ export default function RecordsPage() {
       if (error instanceof Error && error.message === 'Unauthorized') {
         router.push('/login');
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -303,7 +308,13 @@ export default function RecordsPage() {
         {/* Records List */}
         <Card>
           <div className="space-y-3">
-            {filteredRecords.length === 0 ? (
+            {isLoading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-20 w-full" />
+                ))}
+              </div>
+            ) : filteredRecords.length === 0 ? (
               <p className="text-gray-500 dark:text-gray-400 text-center py-8">尚無記帳記錄</p>
             ) : (
               filteredRecords.map((record) => (

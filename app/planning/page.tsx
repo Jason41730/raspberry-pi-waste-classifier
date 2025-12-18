@@ -6,14 +6,17 @@ import { useSession } from "next-auth/react";
 import Layout from "@/components/layout/Layout";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import { Skeleton, SkeletonCard, SkeletonText } from "@/components/ui/Skeleton";
+import NotionStyleReport from "@/components/planning/NotionStyleReport";
 import type { LLMPlan } from "@/types";
-import { TrendingUp, Loader2, Lightbulb, AlertCircle } from "lucide-react";
+import { TrendingUp, Loader2, AlertCircle } from "lucide-react";
 
 export default function PlanningPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const [plan, setPlan] = useState<LLMPlan | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,6 +29,7 @@ export default function PlanningPage() {
   const loadLatestPlan = async () => {
     if (!session?.user?.id) return;
 
+    setIsInitialLoading(true);
     try {
       const response = await fetch("/api/llm/plan", {
         credentials: "include",
@@ -49,6 +53,8 @@ export default function PlanningPage() {
       if (!(err instanceof TypeError && err.message.includes('404'))) {
         setError("載入規劃時發生錯誤");
       }
+    } finally {
+      setIsInitialLoading(false);
     }
   };
 
@@ -176,51 +182,19 @@ export default function PlanningPage() {
           </div>
         </Card>
 
-        {/* Plan Display */}
-        {plan ? (
+        {/* Initial Loading State */}
+        {isInitialLoading ? (
           <div className="space-y-6">
-            {/* Summary Card */}
-            <Card title="規劃摘要">
-              <div className="flex items-start space-x-3">
-                <Lightbulb className="w-6 h-6 text-yellow-500 mt-1 flex-shrink-0" />
-                <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{plan.planSummary}</p>
-              </div>
-            </Card>
-
-            {/* Detailed Plan */}
-            <Card title="詳細規劃報告">
-              <div className="prose max-w-none">
-                <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
-                  {plan.planDetail}
-                </div>
-              </div>
-            </Card>
-
-            {/* Behavior Adjustments */}
-            {plan.assumptions.behaviorAdjustments && (
-              <Card title="行為調整建議">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {plan.assumptions.behaviorAdjustments.map((adjustment, index) => (
-                    <div
-                      key={index}
-                      className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800"
-                    >
-                      <h4 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">
-                        {adjustment.behavior}
-                      </h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                        每週減少: NT$ {adjustment.reduction.toLocaleString()}
-                      </p>
-                      <p className="text-sm font-medium text-blue-700 dark:text-blue-400">
-                        可提前 {adjustment.daysSaved} 天達成目標
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
-
+            <SkeletonCard />
+            <SkeletonCard />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
           </div>
+        ) : plan ? (
+          <NotionStyleReport plan={plan} />
         ) : (
           <Card>
             <div className="text-center py-12">
