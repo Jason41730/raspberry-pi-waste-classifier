@@ -202,6 +202,66 @@ export async function reallocateSavings(
 }
 
 /**
+ * 調整目標的分配金額（直接設定新金額）
+ * 
+ * @param userId - 使用者 ID
+ * @param goalId - 目標 ID
+ * @param newAmount - 新的分配金額
+ */
+export async function adjustAllocation(
+  userId: string,
+  goalId: string,
+  newAmount: number
+): Promise<{ success: boolean; error?: string; goal?: FinancialGoal }> {
+  if (newAmount < 0) {
+    return { success: false, error: '分配金額不能為負數' };
+  }
+
+  // 取得目標
+  const goals = await getFinancialGoals(userId);
+  const goal = goals.find(g => g.id === goalId);
+
+  if (!goal) {
+    return { success: false, error: `目標不存在: ${goalId}` };
+  }
+
+  // 驗證新金額不超過目標金額
+  if (newAmount > goal.targetAmount) {
+    return {
+      success: false,
+      error: `分配金額 (NT$ ${newAmount.toLocaleString()}) 超過目標金額 (NT$ ${goal.targetAmount.toLocaleString()}): ${goal.goalName}`,
+    };
+  }
+
+  // 計算需要調整的差值
+  const currentAmount = goal.currentSavedAmount;
+  const difference = newAmount - currentAmount;
+
+  // 如果增加分配，檢查未分配儲蓄是否足夠
+  if (difference > 0) {
+    const summary = await calculateSavingsSummary(userId);
+    if (difference > summary.unallocatedSavings) {
+      return {
+        success: false,
+        error: `需要增加 NT$ ${difference.toLocaleString()}，但未分配儲蓄只有 NT$ ${summary.unallocatedSavings.toLocaleString()}`,
+      };
+    }
+  }
+
+  // 更新目標的 currentSavedAmount
+  const { updateFinancialGoal } = await import('./goalsDb');
+  const updated = await updateFinancialGoal(goalId, userId, {
+    currentSavedAmount: newAmount,
+  });
+
+  if (!updated) {
+    return { success: false, error: '更新失敗' };
+  }
+
+  return { success: true, goal: updated };
+}
+
+/**
  * 取消分配（將已分配金額移回總儲蓄池）
  * 
  * @param userId - 使用者 ID

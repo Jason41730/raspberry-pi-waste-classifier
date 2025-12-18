@@ -104,10 +104,72 @@ function SavingsPageContent() {
     }
   };
 
-  const handleReallocate = (goalId: string) => {
-    // 跳轉到重新分配介面（可以是一個 Modal 或新頁面）
-    // 目前先顯示提示
-    alert(`重新分配功能開發中...\n目標: ${goals.find(g => g.id === goalId)?.goalName}`);
+  const handleAdjust = async (goalId: string, newAmount: number) => {
+    try {
+      setIsAllocating(true);
+      setError(null);
+
+      const response = await fetch("/api/savings/adjust", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ goalId, newAmount }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "調整失敗");
+      }
+
+      // 重新載入資料
+      await loadData();
+    } catch (err) {
+      console.error("Error adjusting allocation:", err);
+      throw err; // 讓組件處理錯誤顯示
+    } finally {
+      setIsAllocating(false);
+    }
+  };
+
+  const handleUnallocate = async (goalId: string) => {
+    const goal = goals.find(g => g.id === goalId);
+    if (!goal) return;
+
+    const goalName = summary?.goals.find(g => g.id === goalId)?.goalName || goal.goalName;
+    const allocatedAmount = summary?.goals.find(g => g.id === goalId)?.allocatedAmount || 0;
+
+    if (!confirm(`確定要將「${goalName}」的已分配金額 (NT$ ${allocatedAmount.toLocaleString()}) 移回未分配池嗎？\n\n取消分配後，您可以在上方重新分配給其他目標。`)) {
+      return;
+    }
+
+    try {
+      setIsAllocating(true);
+      setError(null);
+
+      const response = await fetch("/api/savings/unallocate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ goalId }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "取消分配失敗");
+      }
+
+      // 重新載入資料
+      await loadData();
+    } catch (err) {
+      console.error("Error unallocating savings:", err);
+      setError(err instanceof Error ? err.message : "取消分配失敗");
+    } finally {
+      setIsAllocating(false);
+    }
   };
 
   return (
@@ -159,7 +221,9 @@ function SavingsPageContent() {
           <GoalAllocationList
             goals={summary.goals}
             isLoading={isLoading}
-            onReallocate={handleReallocate}
+            onUnallocate={handleUnallocate}
+            onAdjust={handleAdjust}
+            maxAllocatable={summary.unallocatedSavings + summary.allocatedSavings}
           />
         )}
       </div>

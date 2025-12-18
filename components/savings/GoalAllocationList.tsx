@@ -6,9 +6,10 @@
 
 "use client";
 
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Card from "@/components/ui/Card";
-import { Target, TrendingUp, Calendar } from "lucide-react";
+import Input from "@/components/ui/Input";
+import { Target, TrendingUp, Calendar, Check, X } from "lucide-react";
 import { format } from "date-fns";
 
 interface GoalAllocation {
@@ -22,14 +23,83 @@ interface GoalAllocation {
 interface GoalAllocationListProps {
   goals: GoalAllocation[];
   isLoading?: boolean;
-  onReallocate?: (goalId: string) => void; // 重新分配按鈕點擊
+  onUnallocate?: (goalId: string) => void; // 取消分配按鈕點擊
+  onAdjust?: (goalId: string, newAmount: number) => Promise<void>; // 調整分配金額
+  maxAllocatable?: number; // 最大可分配金額（未分配儲蓄 + 當前已分配）
 }
 
 export default function GoalAllocationList({
   goals,
   isLoading = false,
-  onReallocate,
+  onUnallocate,
+  onAdjust,
+  maxAllocatable,
 }: GoalAllocationListProps) {
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState<string>("");
+  const [isSaving, setIsSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // 當進入編輯模式時，聚焦輸入框
+  useEffect(() => {
+    if (editingGoalId && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [editingGoalId]);
+
+  const handleStartEdit = (goal: GoalAllocation) => {
+    setEditingGoalId(goal.id);
+    setEditingValue(goal.allocatedAmount.toString());
+  };
+
+  const handleCancelEdit = () => {
+    setEditingGoalId(null);
+    setEditingValue("");
+  };
+
+  const handleSaveEdit = async (goalId: string) => {
+    if (!onAdjust) return;
+
+    const newAmount = parseFloat(editingValue);
+    if (isNaN(newAmount) || newAmount < 0) {
+      alert("請輸入有效的金額");
+      return;
+    }
+
+    const goal = goals.find(g => g.id === goalId);
+    if (!goal) return;
+
+    // 驗證上限
+    const maxAmount = maxAllocatable 
+      ? Math.min(goal.targetAmount, maxAllocatable)
+      : goal.targetAmount;
+
+    if (newAmount > maxAmount) {
+      alert(`金額不能超過 NT$ ${maxAmount.toLocaleString()}`);
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      await onAdjust(goalId, newAmount);
+      setEditingGoalId(null);
+      setEditingValue("");
+    } catch (error) {
+      console.error("Error adjusting allocation:", error);
+      alert(error instanceof Error ? error.message : "調整失敗");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent, goalId: string) => {
+    if (e.key === "Enter") {
+      handleSaveEdit(goalId);
+    } else if (e.key === "Escape") {
+      handleCancelEdit();
+    }
+  };
   if (isLoading) {
     return (
       <Card className="p-6">
@@ -94,8 +164,58 @@ export default function GoalAllocationList({
                     <span>
                       目標: <strong className="text-gray-900 dark:text-gray-100">NT$ {goal.targetAmount.toLocaleString()}</strong>
                     </span>
-                    <span>
-                      已分配: <strong className="text-purple-600 dark:text-purple-400">NT$ {goal.allocatedAmount.toLocaleString()}</strong>
+                    <span className="flex items-center space-x-2">
+                      已分配: 
+                      {editingGoalId === goal.id ? (
+                        <div className="flex items-center space-x-1">
+                          <span className="text-gray-500 dark:text-gray-400">NT$</span>
+                          <Input
+                            ref={inputRef}
+                            type="number"
+                            min="0"
+                            step="100"
+                            value={editingValue}
+                            onChange={(e) => setEditingValue(e.target.value)}
+                            onKeyDown={(e) => handleKeyDown(e, goal.id)}
+                            onBlur={() => {
+                              // 延遲執行，讓按鈕點擊事件先觸發
+                              setTimeout(() => {
+                                if (!isSaving) {
+                                  handleCancelEdit();
+                                }
+                              }, 200);
+                            }}
+                            className="w-24 h-7 px-2 text-sm"
+                            disabled={isSaving}
+                          />
+                          <button
+                            onClick={() => handleSaveEdit(goal.id)}
+                            disabled={isSaving}
+                            className="p-1 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded transition-colors"
+                            title="儲存"
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={handleCancelEdit}
+                            disabled={isSaving}
+                            className="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                            title="取消"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <strong 
+                          className={`text-purple-600 dark:text-purple-400 ${
+                            onAdjust && !isCompleted ? 'cursor-pointer hover:underline' : ''
+                          }`}
+                          onClick={() => onAdjust && !isCompleted && handleStartEdit(goal)}
+                          title={onAdjust && !isCompleted ? "點擊編輯" : undefined}
+                        >
+                          NT$ {goal.allocatedAmount.toLocaleString()}
+                        </strong>
+                      )}
                     </span>
                     {!isCompleted && (
                       <span>
@@ -104,12 +224,13 @@ export default function GoalAllocationList({
                     )}
                   </div>
                 </div>
-                {onReallocate && !isCompleted && (
+                {onUnallocate && !isCompleted && goal.allocatedAmount > 0 && (
                   <button
-                    onClick={() => onReallocate(goal.id)}
-                    className="ml-4 px-3 py-1.5 text-xs font-medium text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors"
+                    onClick={() => onUnallocate(goal.id)}
+                    className="ml-4 px-3 py-1.5 text-xs font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors"
+                    title="將已分配金額移回未分配池"
                   >
-                    重新分配
+                    取消分配
                   </button>
                 )}
               </div>
