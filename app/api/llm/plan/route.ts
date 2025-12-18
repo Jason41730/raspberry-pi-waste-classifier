@@ -21,8 +21,14 @@ import type { LLMPlan, FinancialGoal } from '@/types';
  */
 export async function POST(request: NextRequest) {
   try {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:22',message:'POST /api/llm/plan - Entry',data:{},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+    // #endregion
     // 檢查認證
     const session = await auth();
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:26',message:'Session check result',data:{hasSession:!!session,userId:session?.user?.id,userEmail:session?.user?.email},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+    // #endregion
     if (!session?.user?.id) {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -31,9 +37,18 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = session.user.id;
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:35',message:'UserId extracted',data:{userId,userIdType:typeof userId,userIdLength:userId?.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+    // #endregion
 
     // 取得所有相關的 user_id（支援使用者對應）
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:37',message:'Before getRelatedUserIds',data:{userId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    // #endregion
     const relatedUserIds = await getRelatedUserIds(userId);
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/7809b83f-61d0-434b-b0ec-e4f618169a71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/api/llm/plan/route.ts:40',message:'After getRelatedUserIds',data:{relatedUserIds,count:relatedUserIds.length,ids:relatedUserIds},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    // #endregion
 
     // 計算日期範圍（最近 90 天）
     const endDate = new Date();
@@ -57,19 +72,30 @@ export async function POST(request: NextRequest) {
     allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
     // 從 MongoDB 讀取財務目標（查詢所有相關 user_id 的目標）
+    console.log('[Financial Planning] Before querying goals:', {
+      relatedUserIds,
+      relatedUserIdsCount: relatedUserIds.length,
+    });
     const allGoals: FinancialGoal[] = [];
     for (const uid of relatedUserIds) {
-      const goals = await getFinancialGoals(uid);
-      console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
-      if (goals.length > 0) {
-        console.log(`[Financial Planning] Goal details for ${uid}:`, goals.map(g => ({
-          id: g.id,
-          name: g.goalName,
-          targetAmount: g.targetAmount,
-          userId: g.userId,
-        })));
+      console.log(`[Financial Planning] Querying goals for userId: ${uid} (type: ${typeof uid})`);
+      try {
+        const goals = await getFinancialGoals(uid);
+        console.log(`[Financial Planning] Found ${goals.length} goals for userId: ${uid}`);
+        if (goals.length > 0) {
+          console.log(`[Financial Planning] Goal details for ${uid}:`, goals.map(g => ({
+            id: g.id,
+            name: g.goalName,
+            targetAmount: g.targetAmount,
+            userId: g.userId,
+            userIdType: typeof g.userId,
+          })));
+        }
+        allGoals.push(...goals);
+      } catch (error) {
+        console.error(`[Financial Planning] Error querying goals for ${uid}:`, error);
+        // 繼續查詢其他用戶的目標，不中斷
       }
-      allGoals.push(...goals);
     }
     
     // 去重（如果有多個相關用戶有相同目標）

@@ -44,15 +44,34 @@ function toMongoDB(goal: Partial<FinancialGoal>): any {
  * @returns 財務目標陣列
  */
 export async function getFinancialGoals(userId: string): Promise<FinancialGoal[]> {
-  const db = await getDb();
-  const collection = db.collection(COLLECTIONS.FINANCIAL_GOALS);
+  console.log(`[getFinancialGoals] Entry with userId: ${userId} (type: ${typeof userId})`);
+  try {
+    const db = await getDb();
+    console.log(`[getFinancialGoals] MongoDB connection successful, collection: ${COLLECTIONS.FINANCIAL_GOALS}`);
+    const collection = db.collection(COLLECTIONS.FINANCIAL_GOALS);
 
-  const goals = await collection
-    .find({ userId })
-    .sort({ createdAt: -1 })
-    .toArray();
+    console.log(`[getFinancialGoals] Querying with: { userId: "${userId}" }`);
+    const goals = await collection
+      .find({ userId })
+      .sort({ createdAt: -1 })
+      .toArray();
+    console.log(`[getFinancialGoals] Query result: ${goals.length} goals found`);
+    if (goals.length > 0) {
+      console.log(`[getFinancialGoals] Raw goals:`, goals.map((g: any) => ({
+        _id: g._id?.toString(),
+        userId: g.userId,
+        userIdType: typeof g.userId,
+        goalName: g.goalName,
+      })));
+    }
 
-  return goals.map(fromMongoDB);
+    const mappedGoals = goals.map(fromMongoDB);
+    console.log(`[getFinancialGoals] Mapped goals count: ${mappedGoals.length}`);
+    return mappedGoals;
+  } catch (error) {
+    console.error(`[getFinancialGoals] Error:`, error);
+    throw error;
+  }
 }
 
 /**
