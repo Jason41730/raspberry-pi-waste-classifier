@@ -107,6 +107,7 @@ export async function addFinancialGoal(
 ): Promise<FinancialGoal> {
   console.log('[addFinancialGoal] Entry with goal:', {
     userId: goal.userId,
+    userIdType: typeof goal.userId,
     goalName: goal.goalName,
     targetAmount: goal.targetAmount,
   });
@@ -115,22 +116,27 @@ export async function addFinancialGoal(
   const collection = db.collection(COLLECTIONS.FINANCIAL_GOALS);
 
   const now = new Date();
-  const newGoal: FinancialGoal = {
-    ...goal,
-    id: '', // 將由 MongoDB 生成
+  
+  // 參考記帳記錄的保存方式：直接創建對象，明確設置所有字段
+  const goalDoc: any = {
+    userId: goal.userId, // 確保 userId 是字符串
+    goalName: goal.goalName,
+    targetAmount: goal.targetAmount,
+    currentSavedAmount: goal.currentSavedAmount,
+    targetDate: goal.targetDate instanceof Date ? goal.targetDate : new Date(goal.targetDate),
     createdAt: now,
   };
-
-  const mongoDoc = toMongoDB(newGoal);
+  
   console.log('[addFinancialGoal] MongoDB document to insert:', {
-    userId: mongoDoc.userId,
-    goalName: mongoDoc.goalName,
-    userIdType: typeof mongoDoc.userId,
-    fullDoc: JSON.stringify(mongoDoc),
+    userId: goalDoc.userId,
+    userIdType: typeof goalDoc.userId,
+    goalName: goalDoc.goalName,
+    targetDate: goalDoc.targetDate,
+    fullDoc: JSON.stringify(goalDoc, null, 2),
   });
 
   try {
-    const result = await collection.insertOne(mongoDoc);
+    const result = await collection.insertOne(goalDoc);
     console.log('[addFinancialGoal] Insert result:', {
       insertedId: result.insertedId?.toString(),
       acknowledged: result.acknowledged,
@@ -140,14 +146,17 @@ export async function addFinancialGoal(
     const verifyGoal = await collection.findOne({ _id: result.insertedId });
     console.log('[addFinancialGoal] Verification query result:', {
       found: !!verifyGoal,
-      userId: verifyGoal?.userId,
+      verifiedUserId: verifyGoal?.userId,
+      verifiedUserIdType: typeof verifyGoal?.userId,
       goalName: verifyGoal?.goalName,
     });
     
-    const savedGoal = fromMongoDB({ ...newGoal, _id: result.insertedId });
+    // 使用 fromMongoDB 轉換
+    const savedGoal = fromMongoDB(verifyGoal!);
     console.log('[addFinancialGoal] Saved goal:', {
       id: savedGoal.id,
       userId: savedGoal.userId,
+      userIdType: typeof savedGoal.userId,
       goalName: savedGoal.goalName,
     });
     
