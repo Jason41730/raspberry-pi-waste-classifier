@@ -30,7 +30,8 @@ import {
   ChevronDown,
   ChevronRight,
   BarChart3,
-  PieChart as PieChartIcon
+  PieChart as PieChartIcon,
+  Minus
 } from "lucide-react";
 import { format, subDays } from "date-fns";
 
@@ -99,6 +100,17 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       })),
     },
   };
+
+  // Notion Divider 組件
+  const NotionDivider = () => (
+    <div className="my-6 flex items-center">
+      <div className="flex-1 border-t border-gray-200 dark:border-slate-700"></div>
+      <div className="px-4">
+        <Minus className="w-4 h-4 text-gray-400 dark:text-slate-500" />
+      </div>
+      <div className="flex-1 border-t border-gray-200 dark:border-slate-700"></div>
+    </div>
+  );
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['summary', 'charts']));
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [isLoadingCharts, setIsLoadingCharts] = useState(true);
@@ -182,18 +194,34 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
     const flushList = () => {
       if (currentList.length > 0) {
-        // 卡片化列表
+        // 卡片化列表 - Notion 風格
         elements.push(
           <div
             key={`list-card-${elements.length}`}
             className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-blue-300 dark:border-blue-600 mb-4"
           >
-            <ul className="space-y-2 ml-4 list-disc">
-              {currentList.map((item, i) => (
-                <li key={i} className="text-gray-700 dark:text-gray-300 leading-relaxed">
-                  {item.trim()}
-                </li>
-              ))}
+            <ul className="space-y-2.5 ml-1 list-none">
+              {currentList.map((item, i) => {
+                const itemText = item.trim();
+                const parts = itemText.split(/(\*\*.*?\*\*)/g);
+                return (
+                  <li key={i} className="flex items-start space-x-2 text-gray-700 dark:text-gray-300 leading-relaxed text-[15px]">
+                    <span className="text-blue-500 dark:text-blue-400 mt-1.5 flex-shrink-0">•</span>
+                    <span>
+                      {parts.map((part, j) => {
+                        if (part.startsWith('**') && part.endsWith('**')) {
+                          return (
+                            <strong key={j} className="font-semibold text-gray-900 dark:text-gray-100">
+                              {part.slice(2, -2)}
+                            </strong>
+                          );
+                        }
+                        return <span key={j}>{part}</span>;
+                      })}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         );
@@ -205,20 +233,27 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     const flushParagraph = () => {
       if (currentParagraph.length > 0) {
         const paragraphText = currentParagraph.join(' ');
-        const parts = paragraphText.split(/(\*\*.*?\*\*)/g);
-        // 卡片化段落
+        const parts = paragraphText.split(/(\*\*.*?\*\*|`.*?`)/g);
+        // 卡片化段落 - Notion 風格
         elements.push(
           <div
             key={`p-card-${elements.length}`}
-            className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-gray-300 dark:border-slate-600 hover:bg-gray-100 dark:hover:bg-slate-900 transition-colors mb-3"
+            className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4 border-l-3 border-gray-300 dark:border-slate-600 hover:bg-gray-100 dark:hover:bg-slate-900 transition-colors mb-4"
           >
-            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+            <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-[15px]">
               {parts.map((part, i) => {
                 if (part.startsWith('**') && part.endsWith('**')) {
                   return (
                     <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100">
                       {part.slice(2, -2)}
                     </strong>
+                  );
+                }
+                if (part.startsWith('`') && part.endsWith('`')) {
+                  return (
+                    <code key={i} className="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-sm font-mono text-gray-900 dark:text-gray-100">
+                      {part.slice(1, -1)}
+                    </code>
                   );
                 }
                 return <span key={i}>{part}</span>;
@@ -271,18 +306,39 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         }
         calloutContent.push(trimmedLine.replace('> ', ''));
       }
-      // 標題
+      // H2 標題（##）
       else if (trimmedLine.startsWith('## ')) {
         flushList();
         flushParagraph();
         flushCallout();
         const title = trimmedLine.replace('## ', '');
         elements.push(
-          <h2 key={`h2-${index}`} className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-8 mb-4 flex items-center space-x-2">
-            <Sparkles className="w-6 h-6 text-planova-cadetBlue flex-shrink-0" />
-            <span>{title}</span>
-          </h2>
+          <div key={`h2-wrapper-${index}`} className="mt-10 mb-6">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center space-x-2 pb-2 border-b border-gray-200 dark:border-slate-700">
+              <Sparkles className="w-5 h-5 text-planova-cadetBlue flex-shrink-0" />
+              <span>{title}</span>
+            </h2>
+          </div>
         );
+      }
+      // H3 標題（###）
+      else if (trimmedLine.startsWith('### ')) {
+        flushList();
+        flushParagraph();
+        flushCallout();
+        const title = trimmedLine.replace('### ', '');
+        elements.push(
+          <h3 key={`h3-${index}`} className="text-xl font-semibold text-gray-900 dark:text-gray-100 mt-6 mb-3">
+            {title}
+          </h3>
+        );
+      }
+      // 分隔線（---）
+      else if (trimmedLine === '---' || trimmedLine === '***') {
+        flushList();
+        flushParagraph();
+        flushCallout();
+        elements.push(<NotionDivider key={`divider-${index}`} />);
       }
       // 列表項
       else if (trimmedLine.startsWith('- ')) {
@@ -313,7 +369,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-8">
       {/* 摘要卡片 - Notion Callout 風格 */}
       <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-blue-900/20 dark:via-indigo-900/20 dark:to-purple-900/20 rounded-xl p-6 border-l-4 border-blue-500 dark:border-blue-400 shadow-sm">
         <div className="flex items-start space-x-4">
@@ -334,17 +390,20 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         </div>
       </div>
 
-      {/* 可展開的圖表區塊 */}
-      <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden">
+      {/* Notion Divider */}
+      <NotionDivider />
+
+      {/* 可展開的圖表區塊 - Notion Toggle 風格 */}
+      <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
         <button
           onClick={() => toggleSection('charts')}
           className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors"
         >
           <div className="flex items-center space-x-3">
             {expandedSections.has('charts') ? (
-              <ChevronDown className="w-5 h-5 text-gray-400" />
+              <ChevronDown className="w-5 h-5 text-gray-500 dark:text-gray-400" />
             ) : (
-              <ChevronRight className="w-5 h-5 text-gray-400" />
+              <ChevronRight className="w-5 h-5 text-gray-500 dark:text-gray-400" />
             )}
             <BarChart3 className="w-5 h-5 text-planova-cadetBlue" />
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
@@ -382,14 +441,17 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         )}
       </div>
 
+      {/* Notion Divider */}
+      <NotionDivider />
+
       {/* 行為調整建議 - 改進的卡片設計 */}
       {safePlan.assumptions.behaviorAdjustments && safePlan.assumptions.behaviorAdjustments.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center space-x-3">
+        <div className="space-y-5">
+          <div className="flex items-center space-x-3 pb-2 border-b border-gray-200 dark:border-slate-700">
             <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
               <Target className="w-5 h-5 text-green-600 dark:text-green-400" />
             </div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
               行為調整建議
             </h2>
           </div>
@@ -436,29 +498,35 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         </div>
       )}
 
+      {/* Notion Divider */}
+      <NotionDivider />
+
       {/* 詳細報告 - 卡片化設計 */}
-      <div className="space-y-4">
-        <div className="flex items-center space-x-3 mb-4">
+      <div className="space-y-5">
+        <div className="flex items-center space-x-3 pb-2 border-b border-gray-200 dark:border-slate-700">
           <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
             <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           </div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
             詳細規劃報告
           </h2>
         </div>
         
         {/* 將詳細報告內容卡片化 */}
-        <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
-        <div className="prose prose-slate dark:prose-invert max-w-none">
-          <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
-            {parseMarkdown(safePlan.planDetail)}
+        <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-6 shadow-sm">
+          <div className="prose prose-slate dark:prose-invert max-w-none">
+            <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-3">
+              {parseMarkdown(safePlan.planDetail)}
+            </div>
           </div>
-        </div>
         </div>
       </div>
 
+      {/* Notion Divider */}
+      <NotionDivider />
+
       {/* 統計資訊卡片 - 改進設計 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg border border-green-200 dark:border-green-800 p-5">
           <div className="flex items-center space-x-2 mb-3">
             <div className="p-2 bg-green-100 dark:bg-green-900/40 rounded-lg">

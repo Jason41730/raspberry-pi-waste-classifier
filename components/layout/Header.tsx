@@ -51,16 +51,15 @@ export default function Header() {
 
   return (
     <header className="fixed top-0 left-0 right-0 h-20 bg-planova-cadetBlue z-50 transition-colors shadow-lg">
-      <div className="px-6 h-full flex items-center">
-        <div className="flex items-center justify-between">
-          {/* Planova 標誌 - 左側 */}
-          <div className="flex flex-col">
-            <h1 className="text-3xl font-bold text-white leading-tight">Planova</h1>
-            <p className="text-xs text-white/80 font-normal mt-0.5">智能理財規劃</p>
-          </div>
+      <div className="px-6 h-full flex items-center justify-between w-full">
+        {/* Planova 標誌 - 左側 */}
+        <div className="flex flex-col">
+          <h1 className="text-3xl font-bold text-white leading-tight">Planova</h1>
+          <p className="text-xs text-white/80 font-normal mt-0.5">智能理財規劃</p>
+        </div>
 
-          {/* 右側：主題切換 + 用戶下拉選單 */}
-          <div className="flex items-center space-x-3">
+        {/* 右側：主題切換 + 用戶下拉選單 */}
+        <div className="flex items-center space-x-3">
           {mounted && (
             <Button
               variant="ghost"
@@ -114,7 +113,6 @@ export default function Header() {
               )}
             </div>
           )}
-          </div>
         </div>
       </div>
     </header>
