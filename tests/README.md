@@ -39,6 +39,7 @@ npm run test:ui
 - `webhook.test.ts` - LINE Webhook 功能測試（✅ 可執行）
 - `userMapping.test.ts` - 使用者對應測試（✅ 可執行，格式驗證）
 - `admin.test.ts` - 管理員權限測試（✅ 可執行）
+- `savingsAllocation.test.ts` - 儲蓄分配功能測試（✅ 可執行）
 - `api.test.ts` - API 端點測試（⚠️ 需要 session mock）
 - `accountDb.test.ts` - 記帳資料庫測試（⚠️ 需要 MongoDB）
 - `expenseAgent.test.ts` - LINE Bot 記帳助理測試（⚠️ 需要 OpenAI API）

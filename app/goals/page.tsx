@@ -14,7 +14,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import type { FinancialGoal } from "@/types";
-import { Plus, Edit, Trash2, Target } from "lucide-react";
+import { Plus, Edit, Trash2, Target, DollarSign } from "lucide-react";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 
 const goalSchema = z.object({
@@ -235,10 +235,20 @@ export default function GoalsPage() {
             <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">財務目標</h1>
             <p className="text-gray-600 dark:text-gray-400 mt-1">設定並追蹤您的財務目標</p>
           </div>
-          <Button variant="secondary" onClick={() => setIsModalOpen(true)}>
-            <Plus className="w-5 h-5 mr-2" />
-            新增目標
-          </Button>
+          <div className="flex space-x-3">
+            <Button
+              variant="outline"
+              onClick={() => router.push("/savings")}
+              className="flex items-center space-x-2"
+            >
+              <DollarSign className="w-5 h-5" />
+              <span>分配儲蓄</span>
+            </Button>
+            <Button variant="secondary" onClick={() => setIsModalOpen(true)}>
+              <Plus className="w-5 h-5 mr-2" />
+              新增目標
+            </Button>
+          </div>
         </div>
 
         {/* Goals Grid */}
@@ -280,6 +290,14 @@ export default function GoalsPage() {
                         </p>
                       </div>
                       <div className="flex space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => router.push(`/savings?goalId=${goal.id}`)}
+                          title="分配儲蓄"
+                        >
+                          <DollarSign className="w-4 h-4 text-green-600 dark:text-green-400" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="sm"
