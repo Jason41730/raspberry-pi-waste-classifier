@@ -32,7 +32,9 @@ import {
   ChevronRight,
   BarChart3,
   PieChart as PieChartIcon,
-  Minus
+  Minus,
+  X,
+  Maximize2
 } from "lucide-react";
 import { format, subDays } from "date-fns";
 
@@ -116,6 +118,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [isLoadingCharts, setIsLoadingCharts] = useState(true);
   const [expandedDetailSections, setExpandedDetailSections] = useState<Set<string>>(new Set());
+  const [expandedChart, setExpandedChart] = useState<{ type: 'line' | 'pie'; data: any } | null>(null);
 
   // 載入記帳記錄用於圖表
   useEffect(() => {
@@ -157,10 +160,65 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     setExpandedDetailSections(newExpanded);
   };
 
+  // 提取關鍵信息（數字、重點建議）
+  const extractKeyPoints = (content: string): { numbers: string[]; highlights: string[]; summary: string } => {
+    const numbers: string[] = [];
+    const highlights: string[] = [];
+    
+    // 提取數字（NT$、%、天數等）
+    const numberPatterns = [
+      /NT\$?\s*[\d,]+/g,
+      /[\d,]+%/g,
+      /[\d,]+天/g,
+      /[\d,]+週/g,
+      /[\d,]+個月/g,
+    ];
+    
+    numberPatterns.forEach(pattern => {
+      const matches = content.match(pattern);
+      if (matches) {
+        numbers.push(...matches.slice(0, 5)); // 最多取前5個
+      }
+    });
+    
+    // 提取重點（**粗體**、列表項的第一行、包含"建議"的句子）
+    const lines = content.split('\n');
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      // 粗體文字
+      const boldMatches = trimmed.match(/\*\*(.+?)\*\*/g);
+      if (boldMatches) {
+        highlights.push(...boldMatches.map(m => m.replace(/\*\*/g, '')).slice(0, 3));
+      }
+      // 列表項的第一個
+      if (trimmed.startsWith('- ') && highlights.length < 3) {
+        const itemText = trimmed.replace('- ', '').substring(0, 60);
+        if (itemText.length > 0) highlights.push(itemText);
+      }
+      // 包含"建議"、"可以"、"應該"的句子
+      if ((trimmed.includes('建議') || trimmed.includes('可以') || trimmed.includes('應該')) && highlights.length < 3) {
+        const sentence = trimmed.substring(0, 80);
+        if (sentence.length > 0 && !highlights.includes(sentence)) highlights.push(sentence);
+      }
+    });
+    
+    // 生成一句話摘要（取前兩行非標題內容）
+    const summaryLines = lines
+      .filter(l => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('-'))
+      .slice(0, 2);
+    const summary = summaryLines.join(' ').substring(0, 100) + (summaryLines.join(' ').length > 100 ? '...' : '');
+    
+    return { 
+      numbers: [...new Set(numbers)].slice(0, 5), 
+      highlights: highlights.slice(0, 3),
+      summary: summary || content.substring(0, 100) + '...'
+    };
+  };
+
   // 解析詳細報告，按 H2 標題分區塊
-  const parseDetailReport = (text: string): Array<{ title: string; content: string; index: number }> => {
+  const parseDetailReport = (text: string): Array<{ title: string; content: string; index: number; keyPoints: { numbers: string[]; highlights: string[]; summary: string } }> => {
     const lines = text.split('\n');
-    const sections: Array<{ title: string; content: string; index: number }> = [];
+    const sections: Array<{ title: string; content: string; index: number; keyPoints: { numbers: string[]; highlights: string[]; summary: string } }> = [];
     type SectionBuilder = { title: string; content: string[] };
     let currentSection: SectionBuilder | null = null;
 
@@ -171,10 +229,12 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       if (trimmedLine.startsWith('## ')) {
         // 保存前一個區塊
         if (currentSection) {
-          const section: { title: string; content: string; index: number } = {
+          const content = (currentSection as SectionBuilder).content.join('\n');
+          const section = {
             title: (currentSection as SectionBuilder).title,
-            content: (currentSection as SectionBuilder).content.join('\n'),
+            content: content,
             index: sections.length,
+            keyPoints: extractKeyPoints(content),
           };
           sections.push(section);
         }
@@ -197,10 +257,12 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
     // 保存最後一個區塊
     if (currentSection) {
-      const section: { title: string; content: string; index: number } = {
+      const content = (currentSection as SectionBuilder).content.join('\n');
+      const section = {
         title: (currentSection as SectionBuilder).title,
-        content: (currentSection as SectionBuilder).content.join('\n'),
+        content: content,
         index: sections.length,
+        keyPoints: extractKeyPoints(content),
       };
       sections.push(section);
     }
@@ -211,6 +273,15 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         title: '詳細分析',
         content: text,
         index: 0,
+        keyPoints: extractKeyPoints(text),
+      });
+    } else {
+      // 為每個區塊提取關鍵信息
+      sections.forEach((section, idx) => {
+        sections[idx] = {
+          ...section,
+          keyPoints: extractKeyPoints(section.content),
+        };
       });
     }
 
@@ -294,6 +365,14 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                           </code>
                         );
                       }
+                      // 螢光筆標記（==文字==）
+                      if (part.startsWith('==') && part.endsWith('==')) {
+                        return (
+                          <mark key={j} className="bg-yellow-200 dark:bg-yellow-900/50 text-gray-900 dark:text-gray-100 px-1.5 py-0.5 rounded font-medium not-italic">
+                            {part.slice(2, -2)}
+                          </mark>
+                        );
+                      }
                       return <span key={j}>{part}</span>;
                     })}
                   </span>
@@ -310,7 +389,8 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     const flushParagraph = () => {
       if (currentParagraph.length > 0) {
         const paragraphText = currentParagraph.join(' ');
-        const parts = paragraphText.split(/(\*\*.*?\*\*|`.*?`)/g);
+        // 支持：**粗體**、`代碼`、==螢光筆標記==
+        const parts = paragraphText.split(/(\*\*.*?\*\*|`.*?`|==.*?==)/g);
         // 流暢的段落樣式 - 減少卡片感，更自然活潑
         elements.push(
           <p
@@ -330,6 +410,14 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                   <code key={i} className="bg-gray-100 dark:bg-slate-700/50 px-2 py-0.5 rounded-md text-sm font-mono text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-slate-600 shadow-sm">
                     {part.slice(1, -1)}
                   </code>
+                );
+              }
+              // 螢光筆標記（==文字==）
+              if (part.startsWith('==') && part.endsWith('==')) {
+                return (
+                  <mark key={i} className="bg-yellow-200 dark:bg-yellow-900/50 text-gray-900 dark:text-gray-100 px-1.5 py-0.5 rounded font-medium not-italic">
+                    {part.slice(2, -2)}
+                  </mark>
                 );
               }
               return <span key={i}>{part}</span>;
@@ -470,6 +558,96 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
         </div>
       </div>
 
+      {/* 統計資訊卡片 - 移到上方 */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg border border-green-200 dark:border-green-800 p-5 shadow-sm hover:shadow-md transition-shadow">
+          <div className="flex items-center space-x-2 mb-3">
+            <div className="p-2 bg-green-100 dark:bg-green-900/40 rounded-lg">
+              <TrendingUp className="w-5 h-5 text-green-600 dark:text-green-400" />
+            </div>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">每週支出</span>
+          </div>
+          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+            NT$ {(safePlan.assumptions?.weeklySpending ?? 0).toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border border-blue-200 dark:border-blue-800 p-5 shadow-sm hover:shadow-md transition-shadow">
+          <div className="flex items-center space-x-2 mb-3">
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
+              <Target className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            </div>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">儲蓄率</span>
+          </div>
+          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+            {(safePlan.assumptions?.savingsRate ?? 0).toFixed(1)}%
+          </p>
+        </div>
+        {/* 第三個卡片：每週儲蓄金額 */}
+        {(() => {
+          const weeklySpending = safePlan.assumptions?.weeklySpending ?? 0;
+          const savingsRate = safePlan.assumptions?.savingsRate ?? 0;
+          
+          let weeklySavings = 0;
+          let displayLabel = '每週儲蓄';
+          let displaySubtext = '預估金額';
+          
+          if (savingsRate > 0 && savingsRate < 100 && weeklySpending > 0) {
+            const weeklyIncome = weeklySpending / (1 - savingsRate / 100);
+            weeklySavings = weeklyIncome - weeklySpending;
+            
+            if (weeklySavings > weeklyIncome * 0.99) {
+              const adjustments = safePlan.assumptions.behaviorAdjustments || [];
+              const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
+              
+              if (totalWeeklyReduction > 0) {
+                weeklySavings = totalWeeklyReduction;
+                displayLabel = '每週總節省';
+                displaySubtext = '所有建議加總';
+              } else {
+                displayLabel = '建議數量';
+                displaySubtext = '調整建議數';
+                weeklySavings = adjustments.length;
+              }
+            } else {
+              displaySubtext = '收入 - 支出';
+            }
+          } else {
+            const adjustments = safePlan.assumptions.behaviorAdjustments || [];
+            const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
+            
+            if (totalWeeklyReduction > 0) {
+              weeklySavings = totalWeeklyReduction;
+              displayLabel = '每週總節省';
+              displaySubtext = '所有建議加總';
+            } else {
+              displayLabel = '建議數量';
+              displaySubtext = '調整建議數';
+              weeklySavings = adjustments.length;
+            }
+          }
+          
+          return (
+            <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg border border-purple-200 dark:border-purple-800 p-5 shadow-sm hover:shadow-md transition-shadow">
+              <div className="flex items-center space-x-2 mb-3">
+                <div className="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
+                  <DollarSign className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                </div>
+                <div className="flex-1">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300 block">{displayLabel}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{displaySubtext}</span>
+                </div>
+              </div>
+              <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+                {displayLabel === '建議數量' 
+                  ? weeklySavings.toLocaleString()
+                  : `NT$ ${Math.round(weeklySavings).toLocaleString()}`
+                }
+              </p>
+            </div>
+          );
+        })()}
+      </div>
+
       {/* 已達成目標區塊 */}
       {safePlan.achievedGoals && safePlan.achievedGoals.length > 0 && (
         <>
@@ -551,34 +729,58 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
             </h2>
           </div>
         </button>
-        {expandedSections.has('charts') && (
-          <div className="px-4 pb-4 space-y-4 animate-in slide-in-from-top-2 duration-300">
-            {isLoadingCharts ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-planova-cadetBlue"></div>
-              </div>
-            ) : (
-              <>
-                <div className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center space-x-2">
-                    <TrendingUp className="w-4 h-4" />
-                    <span>最近 7 天收支趨勢</span>
-                  </h3>
-                  <LineChart data={lineChartData} />
+          {expandedSections.has('charts') && (
+            <div className="px-4 pb-4 space-y-6 animate-in slide-in-from-top-2 duration-300">
+              {isLoadingCharts ? (
+                <div className="h-64 flex items-center justify-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-planova-cadetBlue"></div>
                 </div>
-                {pieChartData.length > 0 && (
-                  <div className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4">
-                    <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center space-x-2">
-                      <PieChartIcon className="w-4 h-4" />
-                      <span>支出類別分布（前 5 名）</span>
-                    </h3>
-                    <PieChart data={pieChartData} />
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-xl p-5 border border-blue-200 dark:border-blue-800 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden" onClick={() => setExpandedChart({ type: 'line', data: lineChartData })}>
+                    <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                      <div className="p-2 bg-white/90 dark:bg-slate-800/90 rounded-lg shadow-lg">
+                        <Maximize2 className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-2 mb-4">
+                      <div className="p-1.5 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
+                        <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                        最近 7 天收支趨勢
+                      </h3>
+                    </div>
+                    <div className="bg-white dark:bg-slate-800 rounded-lg p-3">
+                      <LineChart data={lineChartData} />
+                    </div>
+                    <div className="absolute inset-0 bg-blue-500/0 group-hover:bg-blue-500/5 transition-colors rounded-xl pointer-events-none"></div>
                   </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
+                  {pieChartData.length > 0 && (
+                    <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl p-5 border border-purple-200 dark:border-purple-800 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden" onClick={() => setExpandedChart({ type: 'pie', data: pieChartData })}>
+                      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                        <div className="p-2 bg-white/90 dark:bg-slate-800/90 rounded-lg shadow-lg">
+                          <Maximize2 className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-2 mb-4">
+                        <div className="p-1.5 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
+                          <PieChartIcon className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                        </div>
+                        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                          支出類別分布（前 5 名）
+                        </h3>
+                      </div>
+                      <div className="bg-white dark:bg-slate-800 rounded-lg p-3">
+                        <PieChart data={pieChartData} />
+                      </div>
+                      <div className="absolute inset-0 bg-purple-500/0 group-hover:bg-purple-500/5 transition-colors rounded-xl pointer-events-none"></div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
       </div>
 
       {/* Notion Divider */}
@@ -715,7 +917,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
 
           return (
             <div className="space-y-4">
-              {sections.map((section: { title: string; content: string; index: number }, idx: number) => {
+              {sections.map((section, idx: number) => {
                 const sectionId = `detail-section-${idx}`;
                 const isExpanded = expandedDetailSections.has(sectionId);
                 const colorScheme = sectionColors[idx % sectionColors.length];
@@ -744,8 +946,8 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                         <div className={`p-2.5 ${colorScheme.accent} rounded-lg shadow-sm transition-transform ${isExpanded ? 'rotate-12' : ''}`}>
                           <Sparkles className={`w-5 h-5 ${colorScheme.icon}`} />
                         </div>
-                        <div>
-                          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center space-x-2">
+                        <div className="flex-1">
+                          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center space-x-2 mb-2">
                             <span>{section.title}</span>
                             {!isExpanded && (
                               <span className="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">
@@ -754,9 +956,36 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                             )}
                           </h3>
                           {!isExpanded && (
-                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">
-                              {section.content.split('\n').filter(l => l.trim() && !l.trim().startsWith('#')).slice(0, 2).join(' ').substring(0, 80)}...
-                            </p>
+                            <div className="space-y-2 mt-2">
+                              {/* 關鍵數字 */}
+                              {section.keyPoints.numbers.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {section.keyPoints.numbers.map((num: string, i: number) => (
+                                    <span
+                                      key={i}
+                                      className="inline-flex items-center px-2.5 py-1 rounded-md bg-white/80 dark:bg-slate-800/80 text-sm font-semibold text-planova-cadetBlue dark:text-planova-cadetBlueLight border border-current/30 shadow-sm"
+                                    >
+                                      {num}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {/* 重點摘要 */}
+                              {section.keyPoints.highlights.length > 0 ? (
+                                <div className="space-y-1.5">
+                                  {section.keyPoints.highlights.map((highlight: string, i: number) => (
+                                    <p key={i} className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1 flex items-start">
+                                      <span className="text-planova-cadetBlue dark:text-planova-cadetBlueLight mr-1.5 mt-0.5 flex-shrink-0">•</span>
+                                      <span>{highlight}</span>
+                                    </p>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
+                                  {section.keyPoints.summary}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -796,108 +1025,38 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       {/* Notion Divider */}
       <NotionDivider />
 
-      {/* 統計資訊卡片 - 改進設計 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg border border-green-200 dark:border-green-800 p-5">
-          <div className="flex items-center space-x-2 mb-3">
-            <div className="p-2 bg-green-100 dark:bg-green-900/40 rounded-lg">
-              <TrendingUp className="w-5 h-5 text-green-600 dark:text-green-400" />
+      {/* 圖表放大 Modal */}
+      {expandedChart && (
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setExpandedChart(null)}
+        >
+          <div 
+            className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-auto p-6 animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+                {expandedChart.type === 'line' ? '最近 7 天收支趨勢' : '支出類別分布（前 5 名）'}
+              </h3>
+              <button
+                onClick={() => setExpandedChart(null)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                aria-label="關閉"
+              >
+                <X className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+              </button>
             </div>
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">每週支出</span>
+            <div className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-6">
+              {expandedChart.type === 'line' ? (
+                <LineChart data={expandedChart.data} />
+              ) : (
+                <PieChart data={expandedChart.data} />
+              )}
+            </div>
           </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            NT$ {(safePlan.assumptions?.weeklySpending ?? 0).toLocaleString()}
-          </p>
         </div>
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border border-blue-200 dark:border-blue-800 p-5">
-          <div className="flex items-center space-x-2 mb-3">
-            <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
-              <Target className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            </div>
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">儲蓄率</span>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {(safePlan.assumptions?.savingsRate ?? 0).toFixed(1)}%
-          </p>
-        </div>
-        {/* 第三個卡片：每週儲蓄金額（更直觀的財務指標） */}
-        {(() => {
-          const weeklySpending = safePlan.assumptions?.weeklySpending ?? 0;
-          const savingsRate = safePlan.assumptions?.savingsRate ?? 0;
-          
-          // 計算每週儲蓄金額 = 每週支出 / (1 - 儲蓄率) * 儲蓄率
-          // 或者更簡單：如果儲蓄率已知，可以用儲蓄率反推每週收入，然後計算儲蓄
-          // 但我們沒有每週收入，所以用儲蓄率來估算
-          // 儲蓄率 = (收入 - 支出) / 收入 * 100
-          // 如果儲蓄率是 92.7%，表示支出只佔收入的 7.3%
-          // 每週收入 ≈ 每週支出 / (1 - 儲蓄率/100)
-          // 每週儲蓄 = 每週收入 - 每週支出
-          
-          let weeklySavings = 0;
-          let displayLabel = '每週儲蓄';
-          let displaySubtext = '預估金額';
-          
-          // 邊界檢查：儲蓄率必須在合理範圍內（0-100%），且每週支出必須大於 0
-          if (savingsRate > 0 && savingsRate < 100 && weeklySpending > 0) {
-            // 反推每週收入
-            const weeklyIncome = weeklySpending / (1 - savingsRate / 100);
-            weeklySavings = weeklyIncome - weeklySpending;
-            
-            // 合理性驗證：如果計算結果異常（儲蓄超過收入的 99%），視為數據異常
-            if (weeklySavings > weeklyIncome * 0.99) {
-              // 數據異常，使用備選方案
-              const adjustments = safePlan.assumptions.behaviorAdjustments || [];
-              const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
-              
-              if (totalWeeklyReduction > 0) {
-                weeklySavings = totalWeeklyReduction;
-                displayLabel = '每週總節省';
-                displaySubtext = '所有建議加總';
-              } else {
-                displayLabel = '建議數量';
-                displaySubtext = '調整建議數';
-                weeklySavings = adjustments.length;
-              }
-            } else {
-              displaySubtext = '收入 - 支出';
-            }
-          } else {
-            // 如果沒有儲蓄率數據，顯示建議數量作為備選
-            const adjustments = safePlan.assumptions.behaviorAdjustments || [];
-            const totalWeeklyReduction = adjustments.reduce((sum, adj) => sum + adj.reduction, 0);
-            
-            if (totalWeeklyReduction > 0) {
-              weeklySavings = totalWeeklyReduction;
-              displayLabel = '每週總節省';
-              displaySubtext = '所有建議加總';
-            } else {
-              displayLabel = '建議數量';
-              displaySubtext = '調整建議數';
-              weeklySavings = adjustments.length;
-            }
-          }
-          
-          return (
-            <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg border border-purple-200 dark:border-purple-800 p-5">
-              <div className="flex items-center space-x-2 mb-3">
-                <div className="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
-                  <DollarSign className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                </div>
-                <div className="flex-1">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300 block">{displayLabel}</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">{displaySubtext}</span>
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-                {displayLabel === '建議數量' 
-                  ? weeklySavings.toLocaleString()
-                  : `NT$ ${Math.round(weeklySavings).toLocaleString()}`
-                }
-              </p>
-            </div>
-          );
-        })()}
-      </div>
+      )}
     </div>
   );
 }
