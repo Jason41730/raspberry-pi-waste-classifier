@@ -403,40 +403,18 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
     let calloutType: 'info' | 'warning' | 'tip' = 'info';
     let calloutContent: string[] = [];
 
-    // 自動標記關鍵數字和重要詞彙（作為 LLM 標記的補充）
+    // 不再自動標記數字（避免過度標記）
+    // 讓 LLM 自己決定什麼值得標記（建議和洞察，而非數字）
     const autoHighlightKeywords = (text: string): string => {
       // 如果已經有螢光筆標記，就不自動標記（避免重複）
       if (text.includes('==')) return text;
       
-      // 自動標記金額、百分比、時間等關鍵數字
-      let highlighted = text;
+      // 不再自動標記數字，因為：
+      // 1. 數字本身不值得標記
+      // 2. LLM 應該標記的是「可執行的建議」和「有洞察的結論」
+      // 3. 自動標記數字會導致過度標記，降低標記的價值
       
-      // 標記金額（NT$ 數字）
-      highlighted = highlighted.replace(/(NT\$?\s*[\d,]+)/g, (match) => {
-        // 檢查是否已經在粗體或代碼中
-        if (text.includes(`**${match}**`) || text.includes(`\`${match}\``)) {
-          return match;
-        }
-        return `==${match}==`;
-      });
-      
-      // 標記百分比（數字%）
-      highlighted = highlighted.replace(/([\d,.]+%)/g, (match) => {
-        if (text.includes(`**${match}**`) || text.includes(`\`${match}\``) || highlighted.includes(`==${match}==`)) {
-          return match;
-        }
-        return `==${match}==`;
-      });
-      
-      // 標記時間（X天、X週、X個月）
-      highlighted = highlighted.replace(/([\d,]+\s*(?:天|週|個月))/g, (match) => {
-        if (text.includes(`**${match}**`) || text.includes(`\`${match}\``) || highlighted.includes(`==${match}==`)) {
-          return match;
-        }
-        return `==${match}==`;
-      });
-      
-      return highlighted;
+      return text;
     };
 
     const flushList = (cardColorScheme?: { bg: string; border: string; icon: string; accent: string }) => {
