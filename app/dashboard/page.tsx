@@ -141,10 +141,10 @@ export default function DashboardPage() {
 
   return (
     <Layout>
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">儀表板</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">查看您的財務概況</p>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100">儀表板</h1>
+          <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-1">查看您的財務概況</p>
         </div>
 
         {/* Error Message */}
@@ -162,15 +162,15 @@ export default function DashboardPage() {
               <SkeletonCard />
               <SkeletonCard />
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
               <SkeletonCard />
               <SkeletonCard />
             </div>
           </div>
         ) : (
           <>
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Stats Cards - 手機版單欄，桌面版三欄 */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
           <Card>
             <div className="flex items-center justify-between">
               <div>
@@ -214,8 +214,8 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Charts - 手機版單欄，桌面版兩欄 */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
           <Card title="收支趨勢">
             <LineChart data={lineChartData} />
           </Card>
@@ -225,8 +225,8 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Goals and Recent Records */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Goals and Recent Records - 手機版單欄，桌面版兩欄 */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
           <Card title="財務目標">
             <div className="space-y-4">
               {goals.length === 0 ? (

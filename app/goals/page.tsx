@@ -253,7 +253,7 @@ export default function GoalsPage() {
 
         {/* Goals Grid */}
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <SkeletonCard />
             <SkeletonCard />
           </div>
@@ -269,7 +269,7 @@ export default function GoalsPage() {
             </div>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             {goals.map((goal) => {
               const progress = (goal.currentSavedAmount / goal.targetAmount) * 100;
               const daysRemaining = Math.ceil(

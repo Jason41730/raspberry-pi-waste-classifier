@@ -867,7 +867,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
       </div>
 
       {/* 統計資訊卡片 - 移到上方 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
         <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg border border-green-200 dark:border-green-800 p-5 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center space-x-2 mb-3">
             <div className="p-2 bg-green-100 dark:bg-green-900/40 rounded-lg">
@@ -1044,7 +1044,7 @@ export default function EnhancedNotionReport({ plan }: EnhancedNotionReportProps
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-planova-cadetBlue"></div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                   <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-xl p-5 border border-blue-200 dark:border-blue-800 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden" onClick={() => setExpandedChart({ type: 'line', data: lineChartData })}>
                     <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                       <div className="p-2 bg-white/90 dark:bg-slate-800/90 rounded-lg shadow-lg">

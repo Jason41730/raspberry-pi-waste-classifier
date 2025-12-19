@@ -299,13 +299,13 @@ export default function RecordsPage() {
 
   return (
     <Layout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="space-y-4 md:space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">記帳管理</h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">記錄您的每一筆收入和支出</p>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100">記帳管理</h1>
+            <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-1">記錄您的每一筆收入和支出</p>
           </div>
-          <Button variant="secondary" onClick={() => setIsModalOpen(true)}>
+          <Button variant="secondary" onClick={() => setIsModalOpen(true)} className="w-full md:w-auto min-h-[44px]">
             <Plus className="w-5 h-5 mr-2" />
             新增記錄
           </Button>
@@ -366,9 +366,9 @@ export default function RecordsPage() {
                       {formatDate(record.date)}
                     </p>
                   </div>
-                  <div className="flex items-center space-x-4">
+                  <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
                     <p
-                      className={`text-lg font-semibold ${
+                      className={`text-base md:text-lg font-semibold ${
                         record.type === "income"
                           ? "text-planova-coral dark:text-planova-coralLight"
                           : "text-red-600 dark:text-red-400"
@@ -377,20 +377,24 @@ export default function RecordsPage() {
                       {record.type === "income" ? "+" : "-"}
                       {formatCurrency(record.amount)}
                     </p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleEdit(record)}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(record.id)}
-                    >
-                      <Trash2 className="w-4 h-4 text-red-600" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleEdit(record)}
+                        className="min-h-[44px] min-w-[44px]"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDelete(record.id)}
+                        className="min-h-[44px] min-w-[44px]"
+                      >
+                        <Trash2 className="w-4 h-4 text-red-600" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -414,7 +418,7 @@ export default function RecordsPage() {
           }}
           title={editingRecord ? "編輯記錄" : "新增記錄"}
         >
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 max-h-[80vh] overflow-y-auto">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 類型
@@ -595,8 +599,8 @@ export default function RecordsPage() {
               </div>
             </div>
 
-            <div className="flex space-x-3 pt-4">
-              <Button type="submit" className="flex-1">
+            <div className="flex flex-col md:flex-row gap-3 pt-4">
+              <Button type="submit" className="flex-1 min-h-[44px]">
                 {editingRecord ? "更新" : "新增"}
               </Button>
               <Button
@@ -609,6 +613,7 @@ export default function RecordsPage() {
                   setNaturalLanguageText("");
                   reset();
                 }}
+                className="min-h-[44px]"
               >
                 取消
               </Button>

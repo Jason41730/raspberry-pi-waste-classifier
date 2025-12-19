@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { LogOut, User, Settings, Moon, Sun, ChevronDown } from "lucide-react";
+import { LogOut, User, Settings, Moon, Sun, ChevronDown, Menu } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Button from "../ui/Button";
 import { cn } from "@/lib/utils";
+import { useMobileMenu } from "./MobileMenuContext";
 
 export default function Header() {
   const { data: session, status } = useSession();
@@ -16,6 +17,7 @@ export default function Header() {
   const [mounted, setMounted] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { setIsOpen: setMobileMenuOpen } = useMobileMenu();
 
   useEffect(() => {
     setMounted(true);
@@ -71,8 +73,17 @@ export default function Header() {
           <p className="text-xs text-white/80 font-normal mt-0.5">智能理財規劃</p>
         </button>
 
-        {/* 右側：主題切換 + 用戶下拉選單 */}
+        {/* 右側：手機版 Menu 按鈕 + 主題切換 + 用戶下拉選單 */}
         <div className="flex items-center space-x-3">
+          {/* 手機版 Menu 按鈕 */}
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            className="md:hidden p-2 rounded-lg hover:bg-white/20 transition-colors text-white"
+            title="開啟選單"
+          >
+            <Menu className="w-6 h-6" />
+          </button>
+          
           {mounted && (
             <Button
               variant="ghost"
