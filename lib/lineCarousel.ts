@@ -12,7 +12,23 @@ import { getRecordImageUrl, getGoalImageUrl } from './lineCarouselImages';
  * 取得網頁版基礎 URL
  */
 function getBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com';
+  // 優先使用環境變數
+  if (process.env.NEXT_PUBLIC_BASE_URL) {
+    return process.env.NEXT_PUBLIC_BASE_URL;
+  }
+  
+  // Vercel 環境下使用 VERCEL_URL
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+  
+  // 開發環境 fallback
+  if (process.env.NODE_ENV === 'development') {
+    return 'http://localhost:3000';
+  }
+  
+  // 最終 fallback（不應該到達這裡）
+  return 'https://planova-smart-financial-planner.vercel.app';
 }
 
 /**

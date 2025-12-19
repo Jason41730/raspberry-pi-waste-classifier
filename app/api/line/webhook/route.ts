@@ -337,7 +337,8 @@ export async function POST(request: NextRequest) {
               const summary = plan.planSummary.slice(0, 200); // LINE 按鈕文字限制
               
               // 生成 LIFF URL
-              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com';
+              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
+                || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
               const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/liff/planning?planId=${planId}`;
 
               // 回覆文字摘要 + LIFF 按鈕
@@ -387,7 +388,8 @@ export async function POST(request: NextRequest) {
                     {
                       type: 'uri',
                       label: '開啟網頁版',
-                      uri: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com'}/planning`,
+                      uri: `${process.env.NEXT_PUBLIC_BASE_URL 
+                        || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app')}/planning`,
                     },
                   ],
                 },
