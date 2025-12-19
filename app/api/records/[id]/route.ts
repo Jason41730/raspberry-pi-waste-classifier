@@ -36,7 +36,7 @@ export async function GET(
     const { id } = await params;
     
     // 取得所有相關的 user_id（支援使用者對應）
-    const relatedUserIds = await getRelatedUserIds(userId);
+    const relatedUserIds = await getRelatedUserIdsFromRequest(request);
     
     // 查詢所有相關使用者的記錄
     const db = await getDb();
@@ -186,7 +186,7 @@ export async function DELETE(
     const { id } = await params;
     
     // 取得所有相關的 user_id（支援使用者對應）
-    const relatedUserIds = await getRelatedUserIds(userId);
+    const relatedUserIds = await getRelatedUserIdsFromRequest(request);
     
     // 查詢記錄是否存在（使用所有相關使用者 ID）
     const db = await getDb();
