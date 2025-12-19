@@ -38,7 +38,17 @@ function SavingsContent() {
 
         await liff.init({ liffId: '2008670030-uMRMPqNb' });
         
-        // 直接初始化，不需要 LINE Login（用戶已在 LINE 環境中）
+        if (!liff.isLoggedIn()) {
+          // 在外部瀏覽器開啟時，需要登入
+          // 設定 redirectUri 為 /liff 中轉頁面，並將當前路徑放在 liff.state 中
+          const currentPath = window.location.pathname + window.location.search;
+          const redirectUri = `${window.location.origin}/liff?liff.state=${encodeURIComponent(currentPath)}`;
+          console.log('Logging in, redirecting to:', redirectUri);
+          liff.login({ redirectUri });
+          return;
+        }
+
+        // 已登入，直接載入資料
         setLiffInitialized(true);
         loadData();
       } catch (error) {

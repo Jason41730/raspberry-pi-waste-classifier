@@ -53,23 +53,26 @@ function RecordDetailContent() {
 
         await liff.init({ liffId: '2008670030-uMRMPqNb' });
         
+        if (!liff.isLoggedIn()) {
+          // 在外部瀏覽器開啟時，需要登入
+          // 設定 redirectUri 為 /liff 中轉頁面，並將當前路徑放在 liff.state 中
+          const currentPath = window.location.pathname;
+          const redirectUri = `${window.location.origin}/liff?liff.state=${encodeURIComponent(currentPath)}`;
+          console.log('Logging in, redirecting to:', redirectUri);
+          liff.login({ redirectUri });
+          return;
+        }
+
         // 取得 LINE user ID
-        let profileUserId: string | null = null;
         try {
           const profile = await liff.getProfile();
-          profileUserId = profile.userId;
           setLineUserId(profile.userId);
-        } catch (profileError) {
-          console.warn('Failed to get LINE profile:', profileError);
-          // 如果無法取得 profile，仍然繼續（可能在某些環境中不可用）
-        }
-        
-        // 直接初始化，不需要 LINE Login（用戶已在 LINE 環境中）
-        setLiffInitialized(true);
-        
-        // 如果已取得 LINE user ID，立即載入記錄；否則等待 user ID 設置後再載入
-        if (profileUserId) {
+          setLiffInitialized(true);
           loadRecord();
+        } catch (profileError) {
+          console.error('Failed to get LINE profile:', profileError);
+          setError('無法取得 LINE 用戶資訊，請稍後再試');
+          setIsLoading(false);
         }
       } catch (error) {
         console.error('LIFF initialization error:', error);
@@ -80,13 +83,6 @@ function RecordDetailContent() {
 
     initLIFF();
   }, []);
-
-  // 當 lineUserId 設置後，載入記錄
-  useEffect(() => {
-    if (liffInitialized && lineUserId && recordId) {
-      loadRecord();
-    }
-  }, [liffInitialized, lineUserId, recordId]);
 
   const loadRecord = async () => {
     try {
