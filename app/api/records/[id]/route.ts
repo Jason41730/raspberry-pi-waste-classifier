@@ -13,33 +13,8 @@ import {
   deleteAccountRecord,
   type AccountRecord,
 } from '@/lib/accountDb';
-import { auth } from '@/lib/auth';
-import { getWebUserIdFromLine, getRelatedUserIds } from '@/lib/userMapping';
+import { getCurrentUserId, getRelatedUserIdsFromRequest } from '@/lib/apiAuth';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
-
-/**
- * 取得當前使用者 ID（從 NextAuth session 或 LIFF LINE user ID）
- */
-async function getCurrentUserId(request: NextRequest): Promise<string | null> {
-  // 先嘗試從 NextAuth session 取得
-  const session = await auth();
-  if (session?.user?.id) {
-    return session.user.id;
-  }
-
-  // 如果沒有 session，嘗試從 header 中取得 LINE user ID（LIFF 環境）
-  const lineUserId = request.headers.get('x-line-user-id');
-  if (lineUserId) {
-    try {
-      return await getWebUserIdFromLine(lineUserId);
-    } catch (error) {
-      console.error('Error getting web user ID from LINE:', error);
-      return null;
-    }
-  }
-
-  return null;
-}
 
 /**
  * GET /api/records/[id]

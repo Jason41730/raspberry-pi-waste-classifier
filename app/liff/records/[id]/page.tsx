@@ -19,6 +19,8 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { ArrowLeft, Trash2, Loader2, Edit } from "lucide-react";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
+import { useLiffAuth } from "@/hooks/useLiffAuth";
+import { createLiffHeaders } from "@/lib/liffAuth";
 
 function RecordDetailContent() {
   const params = useParams();
@@ -35,55 +37,13 @@ function RecordDetailContent() {
     description: '',
     date: '',
   });
-  const [liffInitialized, setLiffInitialized] = useState(false);
-  const [lineUserId, setLineUserId] = useState<string | null>(null);
-  
   const expenseCategories = ['飲食', '交通', '購物', '娛樂', '醫療', '教育', '其他'];
   const incomeCategories = ['薪資', '獎金', '投資', '兼職', '禮金', '其他收入'];
 
   const recordId = params.id as string;
-
-  useEffect(() => {
-    // 初始化 LIFF
-    const initLIFF = async () => {
-      try {
-        // 動態載入 @line/liff
-        const liffModule = await import('@line/liff');
-        const liff = liffModule.default;
-
-        await liff.init({ liffId: '2008670030-uMRMPqNb' });
-        
-        if (!liff.isLoggedIn()) {
-          // 在外部瀏覽器開啟時，需要登入
-          // 設定 redirectUri 為 /liff 中轉頁面，並將當前路徑放在 liff.state 中
-          const currentPath = window.location.pathname;
-          const redirectUri = `${window.location.origin}/liff?liff.state=${encodeURIComponent(currentPath)}`;
-          console.log('Logging in, redirecting to:', redirectUri);
-          liff.login({ redirectUri });
-          return;
-        }
-
-        // 取得 LINE user ID
-        try {
-          const profile = await liff.getProfile();
-          const userId = profile.userId;
-          setLineUserId(userId);
-          setLiffInitialized(true);
-          // 設置 lineUserId 後，useEffect 會自動觸發 loadRecord
-        } catch (profileError) {
-          console.error('Failed to get LINE profile:', profileError);
-          setError('無法取得 LINE 用戶資訊，請稍後再試');
-          setIsLoading(false);
-        }
-      } catch (error) {
-        console.error('LIFF initialization error:', error);
-        setError('無法初始化 LINE 應用程式，請稍後再試');
-        setIsLoading(false);
-      }
-    };
-
-    initLIFF();
-  }, []);
+  
+  // 使用統一的 LIFF 認證 Hook
+  const { lineUserId, isInitialized: liffInitialized, isLoading: liffLoading, error: liffError } = useLiffAuth();
 
   // 當 lineUserId 和 recordId 都設置後，載入記錄
   useEffect(() => {
@@ -91,20 +51,21 @@ function RecordDetailContent() {
       loadRecord();
     }
   }, [liffInitialized, lineUserId, recordId]);
+  
+  // 處理 LIFF 錯誤
+  useEffect(() => {
+    if (liffError) {
+      setError(liffError);
+      setIsLoading(false);
+    }
+  }, [liffError]);
 
   const loadRecord = async () => {
     try {
       setIsLoading(true);
       setError(null);
 
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      };
-      
-      // 如果有 LINE user ID，在 header 中帶上
-      if (lineUserId) {
-        headers['x-line-user-id'] = lineUserId;
-      }
+      const headers = createLiffHeaders(lineUserId);
 
       const response = await fetch(`/api/records/${recordId}`, {
         credentials: 'include',
@@ -157,14 +118,7 @@ function RecordDetailContent() {
       setIsSaving(true);
       setError(null);
 
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      };
-      
-      // 如果有 LINE user ID，在 header 中帶上
-      if (lineUserId) {
-        headers['x-line-user-id'] = lineUserId;
-      }
+      const headers = createLiffHeaders(lineUserId);
 
       const response = await fetch(`/api/records/${recordId}`, {
         method: 'PUT',
