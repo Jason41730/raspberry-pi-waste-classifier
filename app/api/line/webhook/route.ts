@@ -5,8 +5,8 @@ import { getWebUserIdFromLine, getRelatedUserIds } from '@/lib/userMapping';
 import { getAccountRecords } from '@/lib/accountDb';
 import { getFinancialGoals } from '@/lib/goalsDb';
 import { deleteAccountRecord } from '@/lib/accountDb';
-import { createRecordsCarousel, createGoalsCarousel, createSavingsAllocationCarousel, createPlanningCarousel } from '@/lib/lineCarousel';
-import { generateFinancialPlan } from '@/lib/planGenerator';
+import { createRecordsCarousel, createGoalsCarousel, createSavingsAllocationCarousel } from '@/lib/lineCarousel';
+// import { generateFinancialPlan } from '@/lib/planGenerator'; // 已移除：不再在 LINE Bot 中生成財務報告
 import { calculateSavingsSummary } from '@/lib/savingsAllocation';
 import crypto from 'crypto';
 
@@ -293,127 +293,34 @@ export async function POST(request: NextRequest) {
               type: 'text',
               text: replyText,
             });
-          } else if (userText === '財務規劃' || userText === '生成報告' || userText === '規劃報告') {
-            // 同步生成財務規劃報告
-            try {
-              // 取得所有相關的 user_id（支援使用者對應）
-              const relatedUserIds = await getRelatedUserIds(userId);
-              
-              // 取得記帳記錄（最近 90 天）
-              const endDate = new Date();
-              const startDate = new Date();
-              startDate.setDate(startDate.getDate() - 90);
-              
-              // 查詢所有相關使用者的記錄
-              const allRecords: any[] = [];
-              for (const uid of relatedUserIds) {
-                const records = await getAccountRecords(uid, {
-                  startDate: startDate.toISOString().split('T')[0],
-                  endDate: endDate.toISOString().split('T')[0],
-                  limit: 1000,
-                });
-                allRecords.push(...records);
-              }
-              
-              // 排序（由新到舊）
-              const records = allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
-
-              // 取得財務目標
-              const goals = await getFinancialGoals(userId);
-              
-              if (goals.length === 0) {
-                await client.replyMessage(event.replyToken, {
-                  type: 'text',
-                  text: '🎯 尚未設定財務目標，請先建立財務目標後再生成規劃報告',
-                });
-                return;
-              }
-
-              // 生成規劃（同步，必須在 30 秒內完成）
-              // 注意：generateFinancialPlan 不會自動保存，需要手動保存
-              const plan = await generateFinancialPlan(userId, records, goals);
-
-              // 保存到資料庫
-              const { getDb, COLLECTIONS } = await import('@/lib/mongodb');
-              const db = await getDb();
-              const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
-              
-              const planDoc = {
-                userId: plan.userId,
-                planSummary: plan.planSummary,
-                planDetail: plan.planDetail,
-                assumptions: plan.assumptions,
-                achievedGoals: plan.achievedGoals || [],
-                createdAt: plan.createdAt,
-              };
-
-              const result = await plansCollection.insertOne(planDoc);
-              const planId = result.insertedId.toString();
-
-              // 建立 Carousel 訊息
-              const carousel = createPlanningCarousel(plan, planId);
-              
-              try {
-                await client.replyMessage(event.replyToken, carousel);
-              } catch (carouselError) {
-                console.error('Error sending carousel, falling back to text:', carouselError);
-                // 如果 Carousel 失敗，回退到文字訊息
-                const assumptions = plan.assumptions || {};
-                const weeklySpending = assumptions.weeklySpending || 0;
-                const savingsRate = assumptions.savingsRate || 0;
-                const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
-                
-                const fallbackText = `📊 財務規劃報告已生成\n\n每週支出：NT$ ${Math.round(weeklySpending).toLocaleString()}\n儲蓄率：${savingsRate.toFixed(1)}%\n\n點擊下方按鈕查看完整報告`;
-                
-                await client.replyMessage(event.replyToken, {
-                  type: 'template',
-                  altText: '財務規劃報告',
-                  template: {
-                    type: 'buttons',
-                    title: '📊 財務規劃報告已生成',
-                    text: fallbackText,
-                    actions: [
-                      {
-                        type: 'uri',
-                        label: '查看完整報告',
-                        uri: liffUrl,
-                      },
-                    ],
+          } else if (userText === '財務規劃' || userText === '查看圖表' || userText === '生成報告' || userText === '規劃報告') {
+            // 不再在 LINE Bot 中生成財務報告，改為引導用戶到網頁版
+            const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
+              || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
+            const planningUrl = `${baseUrl}/planning`;
+            const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning`;
+            
+            await client.replyMessage(event.replyToken, {
+              type: 'template',
+              altText: '財務規劃',
+              template: {
+                type: 'buttons',
+                title: '📊 財務規劃',
+                text: '財務規劃報告需要在網頁版生成，點擊下方按鈕前往：',
+                actions: [
+                  {
+                    type: 'uri',
+                    label: '開啟網頁版',
+                    uri: planningUrl,
                   },
-                });
-              }
-            } catch (error) {
-              console.error('Error generating financial plan:', error);
-              
-              // 錯誤處理
-              let errorMessage = '報告生成失敗，請稍後再試';
-              if (error instanceof Error) {
-                if (error.message.includes('記帳記錄不足')) {
-                  errorMessage = '記帳記錄不足，請先記錄一些收支後再生成規劃';
-                } else if (error.message.includes('尚未設定財務目標')) {
-                  errorMessage = '尚未設定財務目標，請先建立財務目標';
-                } else if (error.message.includes('超時') || error.message.includes('timeout')) {
-                  errorMessage = '報告生成超時，請稍後再試或點擊下方按鈕在網頁版查看';
-                }
-              }
-
-              await client.replyMessage(event.replyToken, {
-                type: 'template',
-                altText: '財務規劃錯誤',
-                template: {
-                  type: 'buttons',
-                  text: errorMessage,
-                  actions: [
-                    {
-                      type: 'uri',
-                      label: '開啟網頁版',
-                      uri: `${process.env.NEXT_PUBLIC_BASE_URL 
-                        || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app')}/planning`,
-                    },
-                  ],
-                },
-              });
-            }
+                  {
+                    type: 'uri',
+                    label: '在 LINE 內查看',
+                    uri: liffUrl,
+                  },
+                ],
+              },
+            });
           } else if (userText === '儲蓄分配' || userText === '分配儲蓄') {
             // 取得所有相關的 user_id（支援使用者對應）
             const relatedUserIds = await getRelatedUserIds(userId);
@@ -456,10 +363,84 @@ export async function POST(request: NextRequest) {
             // 其他訊息使用 expense agent 處理
             const replyText = await chat(userText, lineUserId);
             
-            await client.replyMessage(event.replyToken, {
-              type: 'text',
-              text: replyText,
-            });
+            // 檢查是否為財務報告需求（LLM 會在回覆開頭加上「📊 財務規劃：」標記）
+            if (replyText.startsWith('📊 財務規劃：') || replyText.startsWith('📊 財務規劃') || replyText.includes('財務報告需要在網頁版') || replyText.includes('網頁版生成')) {
+              // 轉換為按鈕訊息，提供更好的 UX
+              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
+                || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
+              const planningUrl = `${baseUrl}/planning`;
+              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning`;
+              
+              await client.replyMessage(event.replyToken, {
+                type: 'template',
+                altText: '財務規劃',
+                template: {
+                  type: 'buttons',
+                  title: '📊 財務規劃',
+                  text: '財務規劃報告需要在網頁版生成，可以為您提供完整的財務分析和圖表視覺化。',
+                  actions: [
+                    {
+                      type: 'uri',
+                      label: '開啟網頁版',
+                      uri: planningUrl,
+                    },
+                    {
+                      type: 'uri',
+                      label: '在 LINE 內查看',
+                      uri: liffUrl,
+                    },
+                  ],
+                },
+              });
+            } else if (replyText.startsWith('🎯 設定目標：') || replyText.startsWith('🎯 設定目標')) {
+              // 設定目標需求（資訊不完整，需要引導到網頁版）
+              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
+                || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
+              const goalsUrl = `${baseUrl}/goals`;
+              
+              await client.replyMessage(event.replyToken, {
+                type: 'template',
+                altText: '設定目標',
+                template: {
+                  type: 'buttons',
+                  title: '🎯 設定目標',
+                  text: '設定財務目標需要在網頁版完成，可以為您提供更完整的設定選項。',
+                  actions: [
+                    {
+                      type: 'uri',
+                      label: '開啟網頁版',
+                      uri: goalsUrl,
+                    },
+                  ],
+                },
+              });
+            } else if (replyText.startsWith('💰 儲蓄分配：') || replyText.startsWith('💰 儲蓄分配')) {
+              // 儲蓄分配需求（資訊不完整，需要引導到 LIFF）
+              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/savings`;
+              
+              await client.replyMessage(event.replyToken, {
+                type: 'template',
+                altText: '儲蓄分配',
+                template: {
+                  type: 'buttons',
+                  title: '💰 儲蓄分配',
+                  text: '儲蓄分配需要在網頁版完成，可以為您提供更完整的分配選項。',
+                  actions: [
+                    {
+                      type: 'uri',
+                      label: '開啟分配頁面',
+                      uri: liffUrl,
+                    },
+                  ],
+                },
+              });
+            } else {
+              // 一般回覆（包含成功創建目標或分配儲蓄的回覆）
+              await client.replyMessage(event.replyToken, {
+                type: 'text',
+                text: replyText,
+              });
+            }
           }
         } catch (error) {
           console.error('Error processing message:', error);

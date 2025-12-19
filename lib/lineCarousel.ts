@@ -248,15 +248,102 @@ export function createSavingsAllocationCarousel(
 }
 
 /**
- * 建立財務規劃報告的 Carousel 訊息
+ * 生成圖表圖片 URL（使用 QuickChart API）
+ */
+function generateChartImageUrl(
+  chartType: 'line' | 'pie' | 'bar',
+  data: any,
+  options?: any
+): string {
+  const baseUrl = 'https://quickchart.io/chart';
+  
+  if (chartType === 'pie') {
+    // 圓餅圖
+    const labels = data.map((d: any) => d.name).slice(0, 5);
+    const values = data.map((d: any) => d.value).slice(0, 5);
+    
+    const config = {
+      type: 'pie',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'],
+        }],
+      },
+      options: {
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              font: { size: 12 },
+            },
+          },
+        },
+      },
+    };
+    
+    return `${baseUrl}?c=${encodeURIComponent(JSON.stringify(config))}&w=800&h=600`;
+  } else if (chartType === 'line') {
+    // 折線圖
+    const labels = data.map((d: any) => d.date);
+    const incomeData = data.map((d: any) => d.income || 0);
+    const expenseData = data.map((d: any) => d.expense || 0);
+    
+    const config = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: '收入',
+            data: incomeData,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            fill: true,
+          },
+          {
+            label: '支出',
+            data: expenseData,
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            fill: true,
+          },
+        ],
+      },
+      options: {
+        plugins: {
+          legend: {
+            position: 'top',
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+          },
+        },
+      },
+    };
+    
+    return `${baseUrl}?c=${encodeURIComponent(JSON.stringify(config))}&w=800&h=600`;
+  }
+  
+  // 預設圖片
+  return 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=600&fit=crop';
+}
+
+/**
+ * 建立財務規劃報告的 Carousel 訊息（圖表版本）
  * 
  * @param plan - 財務規劃報告
  * @param planId - 規劃報告 ID（用於生成 LIFF URL）
+ * @param records - 記帳記錄（用於生成圖表）
  * @returns LINE Carousel 模板訊息
  */
 export function createPlanningCarousel(
   plan: LLMPlan,
-  planId: string
+  planId: string,
+  records?: AccountRecord[]
 ): any {
   const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
   const columns = [];
@@ -265,8 +352,9 @@ export function createPlanningCarousel(
   const weeklySpending = assumptions.weeklySpending || 0;
   const savingsRate = assumptions.savingsRate || 0;
   const behaviorAdjustments = assumptions.behaviorAdjustments || [];
+  const predictionData = assumptions.predictionData || [];
   
-  // 第一張卡片：總覽摘要
+  // 第一張卡片：財務總覽（文字摘要）
   columns.push({
     thumbnailImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=600&fit=crop',
     title: '📊 財務總覽',
@@ -280,17 +368,74 @@ export function createPlanningCarousel(
     ],
   });
   
-  // 第二張卡片：已達成目標（如果有）
+  // 第二張卡片：支出類別分布圖（如果有記錄）
+  if (records && records.length > 0) {
+    const expenses = records.filter(r => r.type === 'expense');
+    const categoryData: Record<string, number> = {};
+    expenses.forEach(r => {
+      const category = r.category || '其他';
+      categoryData[category] = (categoryData[category] || 0) + r.amount;
+    });
+    
+    const pieData = Object.entries(categoryData)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, value]) => ({ name, value }));
+    
+    if (pieData.length > 0) {
+      const chartUrl = generateChartImageUrl('pie', pieData);
+      columns.push({
+        thumbnailImageUrl: chartUrl,
+        title: '📊 支出類別分布',
+        text: '前 5 大支出類別',
+        actions: [
+          {
+            type: 'uri' as const,
+            label: '查看完整報告',
+            uri: liffUrl,
+          },
+        ],
+      });
+    }
+  }
+  
+  // 第三張卡片：目標達成預測圖（如果有預測資料）
+  if (predictionData.length > 0) {
+    const firstGoal = predictionData[0];
+    if (firstGoal.currentWay && firstGoal.currentWay.length > 0) {
+      // 生成預測圖表（簡化版，顯示目標達成時間）
+      const chartUrl = generateChartImageUrl('line', firstGoal.currentWay.map((p: any) => ({
+        date: p.date.split('T')[0].slice(5), // MM-DD
+        income: p.amount,
+        expense: 0,
+      })));
+      
+      columns.push({
+        thumbnailImageUrl: chartUrl,
+        title: `🎯 ${firstGoal.goalName}`,
+        text: `目標：NT$ ${firstGoal.targetAmount.toLocaleString()}\n點擊查看完整預測`,
+        actions: [
+          {
+            type: 'uri' as const,
+            label: '查看完整報告',
+            uri: liffUrl,
+          },
+        ],
+      });
+    }
+  }
+  
+  // 第四張卡片：已達成目標（如果有）
   if (plan.achievedGoals && plan.achievedGoals.length > 0) {
     const achievedText = plan.achievedGoals
-      .slice(0, 3)
+      .slice(0, 2)
       .map(g => `✅ ${g.goalName}`)
       .join('\n');
     
     columns.push({
       thumbnailImageUrl: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&h=600&fit=crop',
       title: '🎯 已達成目標',
-      text: achievedText + (plan.achievedGoals.length > 3 ? `\n...還有 ${plan.achievedGoals.length - 3} 個` : ''),
+      text: achievedText + (plan.achievedGoals.length > 2 ? `\n...還有 ${plan.achievedGoals.length - 2} 個` : ''),
       actions: [
         {
           type: 'uri' as const,
@@ -300,45 +445,6 @@ export function createPlanningCarousel(
       ],
     });
   }
-  
-  // 第三張卡片：行為調整建議（如果有）
-  if (behaviorAdjustments.length > 0) {
-    const topAdjustment = behaviorAdjustments[0];
-    const adjustmentText = `💡 ${topAdjustment.behavior}\n每週可節省：NT$ ${Math.round(topAdjustment.reduction).toLocaleString()}\n可提前：${Math.round(topAdjustment.daysSaved)} 天`;
-    
-    columns.push({
-      thumbnailImageUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=600&fit=crop',
-      title: '💡 調整建議',
-      text: adjustmentText + (behaviorAdjustments.length > 1 ? `\n\n還有 ${behaviorAdjustments.length - 1} 個建議` : ''),
-      actions: [
-        {
-          type: 'uri' as const,
-          label: '查看完整報告',
-          uri: liffUrl,
-        },
-      ],
-    });
-  }
-  
-  // 第四張卡片：摘要文字（從 planSummary 提取關鍵資訊）
-  // 提取前 120 字元作為摘要
-  const summaryText = plan.planSummary.slice(0, 120);
-  const truncatedSummary = summaryText.length < plan.planSummary.length 
-    ? summaryText + '...' 
-    : summaryText;
-  
-  columns.push({
-    thumbnailImageUrl: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=600&fit=crop',
-    title: '📝 規劃摘要',
-    text: truncatedSummary,
-    actions: [
-      {
-        type: 'uri' as const,
-        label: '查看完整報告',
-        uri: liffUrl,
-      },
-    ],
-  });
   
   // 確保不超過 10 張卡片（LINE Carousel 限制）
   const limitedColumns = columns.slice(0, 10);

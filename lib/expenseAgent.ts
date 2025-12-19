@@ -10,6 +10,8 @@ import {
   getConversationHistory,
   saveConversationMessage,
 } from './conversationDb';
+import { addFinancialGoal, getFinancialGoals } from './goalsDb';
+import { allocateSavings, calculateSavingsSummary } from './savingsAllocation';
 
 if (!process.env.OPENAI_API_KEY) {
   throw new Error('請設定環境變數 OPENAI_API_KEY');
@@ -154,6 +156,67 @@ const tools = [
       },
     },
   },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'create_goal',
+      description: `創建財務目標。
+
+使用時機：
+- 使用者提供目標資訊，且已確認資訊正確時
+- **⚠️ 重要**：使用者說「正確」、「對」、「好」、「確認」時，**必須參考對話歷史**，找出之前提到的目標名稱、金額、時間等資訊，然後呼叫此工具
+- 必須先確認資訊：先詢問目標名稱、目標金額、預計完成時間，使用者確認後再呼叫
+
+範例（需要參考對話歷史）：
+- 對話歷史：使用者「我想設定一個目標」→ 你「請問目標名稱是什麼？目標金額是多少？預計完成時間？」→ 使用者「存 10 萬元買筆電，6 個月內完成」→ 你「目標：買筆電，金額：10 萬元，時間：6 個月，對嗎？」
+- 當前訊息：使用者「對」
+- **動作**：立即呼叫此工具，使用對話歷史中的資訊（goal_name=買筆電, target_amount=100000, target_date=6個月後）
+
+範例（資訊完整）：
+- 使用者：「目標：存 10 萬元買筆電，6 個月內完成」→ 先確認資訊，使用者確認後再呼叫此工具`,
+      parameters: {
+        type: 'object',
+        properties: {
+          user_id: { type: 'string', description: '使用者 ID（會自動填入）' },
+          goal_name: { type: 'string', description: '目標名稱，例如「買筆電」、「旅遊基金」' },
+          target_amount: { type: 'number', description: '目標金額，必須 > 0' },
+          target_date: { type: 'string', description: '預計完成日期，格式：YYYY-MM-DD。如果使用者說「6 個月內」，計算為今天 + 6 個月' },
+        },
+        required: ['user_id', 'goal_name', 'target_amount', 'target_date'],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'allocate_savings',
+      description: `分配儲蓄給財務目標。
+
+使用時機：
+- 使用者提供分配資訊，且已確認資訊正確時
+- **⚠️ 重要**：使用者說「正確」、「對」、「好」、「確認」時，**必須參考對話歷史**，找出之前提到的金額、目標等資訊，然後呼叫此工具
+- 必須先確認資訊：先詢問要分配多少金額、要分配給哪個目標，使用者確認後再呼叫
+
+範例（需要參考對話歷史）：
+- 對話歷史：使用者「我要分配儲蓄」→ 你「請問要分配多少金額？要分配給哪個目標？」→ 使用者「分配 5000 元給買筆電的目標」→ 你「分配 5000 元給「買筆電」目標，對嗎？」
+- 當前訊息：使用者「對」
+- **動作**：立即呼叫此工具，使用對話歷史中的資訊（goal_id=目標ID, amount=5000）
+
+注意：
+- 必須先取得目標列表，找到對應的 goal_id
+- 分配金額不能超過未分配儲蓄
+- 分配後金額不能超過目標金額`,
+      parameters: {
+        type: 'object',
+        properties: {
+          user_id: { type: 'string', description: '使用者 ID（會自動填入）' },
+          goal_id: { type: 'string', description: '目標 ID 或目標名稱（必須先取得目標列表，找到對應的目標。如果使用者說「買筆電的目標」，傳入「買筆電」即可）' },
+          amount: { type: 'number', description: '分配金額，必須 > 0' },
+        },
+        required: ['user_id', 'goal_id', 'amount'],
+      },
+    },
+  },
 ];
 
 // 🎯 優化 2: 改進錯誤處理
@@ -192,6 +255,63 @@ async function callTool(name: string, args: any): Promise<any> {
         return await listAllExpenses(args.user_id);
       case 'clear_expenses':
         return await clearExpenses(args.user_id);
+      case 'create_goal':
+        // 驗證金額
+        if (!args.target_amount || args.target_amount <= 0) {
+          return { ok: false, error: 'invalid_amount', message: '目標金額必須大於 0' };
+        }
+        // 處理日期：如果已經是 YYYY-MM-DD 格式，直接使用；否則嘗試解析
+        let targetDate: Date;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(args.target_date)) {
+          targetDate = new Date(args.target_date);
+        } else {
+          // 嘗試解析相對時間（例如「6 個月內」）
+          const monthsMatch = args.target_date.match(/(\d+)\s*個月/);
+          if (monthsMatch) {
+            const months = parseInt(monthsMatch[1], 10);
+            targetDate = new Date();
+            targetDate.setMonth(targetDate.getMonth() + months);
+          } else {
+            return { ok: false, error: 'invalid_date', message: '日期格式必須為 YYYY-MM-DD 或相對時間（例如「6 個月內」）' };
+          }
+        }
+        // 驗證日期是否有效
+        if (isNaN(targetDate.getTime())) {
+          return { ok: false, error: 'invalid_date', message: '日期格式不正確' };
+        }
+        // 創建目標
+        const newGoal = await addFinancialGoal({
+          userId: args.user_id,
+          goalName: args.goal_name,
+          targetAmount: args.target_amount,
+          currentSavedAmount: 0,
+          targetDate: targetDate,
+        });
+        return { ok: true, goal: newGoal };
+      case 'allocate_savings':
+        // 驗證金額
+        if (!args.amount || args.amount <= 0) {
+          return { ok: false, error: 'invalid_amount', message: '分配金額必須大於 0' };
+        }
+        // 取得目標列表，找到對應的目標
+        const goals = await getFinancialGoals(args.user_id);
+        // 如果 goal_id 是目標名稱，嘗試用名稱匹配
+        let goal = goals.find(g => g.id === args.goal_id);
+        if (!goal) {
+          // 嘗試用目標名稱匹配
+          goal = goals.find(g => g.goalName === args.goal_id || g.goalName.includes(args.goal_id));
+        }
+        if (!goal) {
+          return { ok: false, error: 'goal_not_found', message: `找不到目標：${args.goal_id}。請確認目標名稱是否正確。` };
+        }
+        // 執行分配
+        const allocationResult = await allocateSavings(args.user_id, [
+          { goalId: goal.id, amount: args.amount },
+        ]);
+        if (!allocationResult.success) {
+          return { ok: false, error: 'allocation_failed', message: allocationResult.error || '分配失敗' };
+        }
+        return { ok: true, goals: allocationResult.goals, goalName: goal.goalName };
       default:
         return { ok: false, error: 'unknown_tool', message: `未知的工具：${name}` };
     }
@@ -254,7 +374,45 @@ async function validateReply(
     }
   }
   
-  // 檢查 3: 回覆長度檢查（避免過於簡短或空回覆）
+  // 檢查 3: 如果執行了創建目標，確保回覆包含實際資訊
+  if (toolCalls.some(tc => tc.function.name === 'create_goal')) {
+    const createGoalCall = toolCalls.find(tc => tc.function.name === 'create_goal');
+    if (createGoalCall) {
+      try {
+        const args = JSON.parse(createGoalCall.function.arguments);
+        // 檢查回覆是否包含目標名稱和金額
+        if (!reply.includes(args.goal_name) || !reply.includes(String(args.target_amount))) {
+          return {
+            isValid: false,
+            improvedReply: `✅ 已成功創建目標：${args.goal_name}（目標金額：NT$ ${args.target_amount.toLocaleString()}）`,
+          };
+        }
+      } catch {
+        // 解析失敗，繼續使用原回覆
+      }
+    }
+  }
+  
+  // 檢查 4: 如果執行了儲蓄分配，確保回覆包含實際資訊
+  if (toolCalls.some(tc => tc.function.name === 'allocate_savings')) {
+    const allocateCall = toolCalls.find(tc => tc.function.name === 'allocate_savings');
+    if (allocateCall) {
+      try {
+        const args = JSON.parse(allocateCall.function.arguments);
+        // 檢查回覆是否包含分配金額
+        if (!reply.includes(String(args.amount))) {
+          return {
+            isValid: false,
+            improvedReply: `✅ 已成功分配：NT$ ${args.amount.toLocaleString()} 給目標`,
+          };
+        }
+      } catch {
+        // 解析失敗，繼續使用原回覆
+      }
+    }
+  }
+  
+  // 檢查 5: 回覆長度檢查（避免過於簡短或空回覆）
   if (reply.trim().length < 3) {
     return {
       isValid: false,
@@ -307,6 +465,26 @@ export async function chat(
   - 例如：「今天花了多少」→ 查詢需求
   - 例如：「最近幾筆」→ 查詢需求
   - 不要因為使用者說「我想知道今天花了多少」就誤判為閒聊
+- **財務報告需求**：理解使用者想要獲得財務分析、規劃建議、圖表視覺化的意圖
+  - 例如：「我想看我的財務狀況」→ 財務報告需求
+  - 例如：「幫我分析一下我的花費」→ 財務報告需求
+  - 例如：「我想知道我的儲蓄率」→ 財務報告需求
+  - 例如：「幫我做財務規劃」→ 財務報告需求
+  - 例如：「我想看圖表」→ 財務報告需求
+  - **重要**：財務報告功能需要在網頁版使用，當識別到此需求時，必須引導用戶到網頁版
+  - **不要**因為使用者說「我想看財務報告」就誤判為查詢需求（這是財務報告需求，需要引導到網頁版）
+- **設定目標需求**：理解使用者想要創建財務目標的意圖
+  - 例如：「我想設定一個目標」→ 設定目標需求
+  - 例如：「我要存錢買筆電」→ 設定目標需求
+  - 例如：「我想存10萬元」→ 設定目標需求
+  - **重要**：必須先確認資訊（目標名稱、金額、時間），使用者確認後再執行創建
+  - **流程**：詢問資訊 → 確認資訊 → 使用者確認 → 執行創建
+- **儲蓄分配需求**：理解使用者想要分配儲蓄給目標的意圖
+  - 例如：「我要分配儲蓄」→ 儲蓄分配需求
+  - 例如：「幫我分配一下錢」→ 儲蓄分配需求
+  - 例如：「我想把錢分給不同目標」→ 儲蓄分配需求
+  - **重要**：必須先確認資訊（金額、目標），使用者確認後再執行分配
+  - **流程**：詢問資訊 → 確認資訊 → 使用者確認 → 執行分配
 - **閒聊**：理解使用者只是打招呼或閒聊，沒有實際需求
   - 例如：「你好」、「謝謝」→ 閒聊
   - 不要因為使用者說「我今天花了150元，心情很好」就誤判為閒聊（這是記帳需求）
@@ -324,6 +502,9 @@ export async function chat(
 - ⚠️ **重要**：完全依賴語意理解，不要用關鍵字匹配來判斷意圖
   - 使用者可能無意間提到關鍵字，但實際意圖不同
   - 必須理解完整的語意和上下文，而不是只看單一詞彙
+- **財務報告需求處理**：當識別到使用者想要財務報告、財務分析、圖表視覺化時，必須在回覆中明確引導到網頁版，並在回覆開頭加上「📊 財務規劃：」標記
+- **設定目標需求處理**：當識別到使用者想要設定目標時，必須先詢問必要資訊（目標名稱、金額、時間），確認後再執行創建。如果資訊不完整或使用者無法提供，在回覆開頭加上「🎯 設定目標：」標記並引導到網頁版
+- **儲蓄分配需求處理**：當識別到使用者想要分配儲蓄時，必須先詢問必要資訊（金額、目標），確認後再執行分配。如果資訊不完整或使用者無法提供，在回覆開頭加上「💰 儲蓄分配：」標記並引導到 LIFF
 
 ## 對話範例
 
@@ -359,7 +540,37 @@ export async function chat(
 4. 2025-12-12 晚餐 200元（火鍋，飲食）
 5. 2025-12-12 交通 50元（捷運，交通）」
 
-**範例 5：閒聊**
+**範例 5：設定目標流程（需要確認資訊）**
+使用者：「我想設定一個目標」
+助理：「請問目標名稱是什麼？目標金額是多少？預計完成時間？」
+使用者：「存 10 萬元買筆電，6 個月內完成」
+助理：「目標：買筆電，金額：10 萬元，時間：6 個月，對嗎？」
+使用者：「對」
+助理：**（⚠️ 重要：看到「對」，必須理解這是在確認「存 10 萬元買筆電，6 個月內完成」的目標創建請求。立即呼叫 create_goal 工具，使用對話歷史中的資訊：goal_name=買筆電, target_amount=100000, target_date=計算6個月後的日期）**
+助理：「✅ 已成功創建目標：買筆電（目標金額：NT$ 100,000，預計完成：6 個月後）」
+
+**範例 6：儲蓄分配流程（需要確認資訊）**
+使用者：「我要分配儲蓄」
+助理：「請問要分配多少金額？要分配給哪個目標？」
+使用者：「分配 5000 元給買筆電的目標」
+助理：「分配 5000 元給「買筆電」目標，對嗎？」
+使用者：「對」
+助理：**（⚠️ 重要：看到「對」，必須理解這是在確認「分配 5000 元給買筆電的目標」的分配請求。先取得目標列表，找到「買筆電」目標的 goal_id，然後立即呼叫 allocate_savings 工具：goal_id=目標ID, amount=5000）**
+助理：「✅ 已成功分配：NT$ 5,000 給「買筆電」目標」
+
+**範例 7：財務報告需求（需要引導到網頁版）**
+使用者：「我想看我的財務狀況」
+助理：「📊 財務規劃：財務報告需要在網頁版生成，可以為您提供完整的財務分析和圖表視覺化。請使用 Rich Menu 的「查看圖表」按鈕，或告訴我「財務規劃」來開啟網頁版。」
+
+使用者：「幫我分析一下我的花費」
+助理：「📊 財務規劃：財務分析功能需要在網頁版使用，可以為您提供詳細的支出分析和建議。請使用 Rich Menu 的「查看圖表」按鈕，或告訴我「財務規劃」來開啟網頁版。」
+
+使用者：「我想看圖表」
+助理：「📊 財務規劃：圖表視覺化功能需要在網頁版查看，可以為您提供完整的財務圖表。請使用 Rich Menu 的「查看圖表」按鈕，或告訴我「財務規劃」來開啟網頁版。」
+
+**重要**：當識別到財務報告需求時，回覆開頭必須加上「📊 財務規劃：」標記，這樣系統才能自動轉換為按鈕訊息。
+
+**範例 8：閒聊**
 使用者：「你好」
 助理：「你好！我是記帳助理，可以幫你記錄消費或查詢紀錄。有什麼需要幫忙的嗎？」`;
 

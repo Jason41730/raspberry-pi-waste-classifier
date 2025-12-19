@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
             text: '查看目標',
           },
         },
-        // 第二行：左下 - 財務規劃
+        // 第二行：左下 - 查看圖表
         {
           bounds: {
             x: 0,
@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
           },
           action: {
             type: 'message' as const,
-            text: '財務規劃',
+            text: '查看圖表',
           },
         },
         // 第二行：中下 - 儲蓄分配
