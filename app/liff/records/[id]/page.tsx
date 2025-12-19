@@ -36,6 +36,7 @@ function RecordDetailContent() {
     date: '',
   });
   const [liffInitialized, setLiffInitialized] = useState(false);
+  const [lineUserId, setLineUserId] = useState<string | null>(null);
   
   const expenseCategories = ['飲食', '交通', '購物', '娛樂', '醫療', '教育', '其他'];
   const incomeCategories = ['薪資', '獎金', '投資', '兼職', '禮金', '其他收入'];
@@ -52,9 +53,24 @@ function RecordDetailContent() {
 
         await liff.init({ liffId: '2008670030-uMRMPqNb' });
         
+        // 取得 LINE user ID
+        let profileUserId: string | null = null;
+        try {
+          const profile = await liff.getProfile();
+          profileUserId = profile.userId;
+          setLineUserId(profile.userId);
+        } catch (profileError) {
+          console.warn('Failed to get LINE profile:', profileError);
+          // 如果無法取得 profile，仍然繼續（可能在某些環境中不可用）
+        }
+        
         // 直接初始化，不需要 LINE Login（用戶已在 LINE 環境中）
         setLiffInitialized(true);
-        loadRecord();
+        
+        // 如果已取得 LINE user ID，立即載入記錄；否則等待 user ID 設置後再載入
+        if (profileUserId) {
+          loadRecord();
+        }
       } catch (error) {
         console.error('LIFF initialization error:', error);
         setError('無法初始化 LINE 應用程式，請稍後再試');
@@ -65,13 +81,30 @@ function RecordDetailContent() {
     initLIFF();
   }, []);
 
+  // 當 lineUserId 設置後，載入記錄
+  useEffect(() => {
+    if (liffInitialized && lineUserId && recordId) {
+      loadRecord();
+    }
+  }, [liffInitialized, lineUserId, recordId]);
+
   const loadRecord = async () => {
     try {
       setIsLoading(true);
       setError(null);
 
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      };
+      
+      // 如果有 LINE user ID，在 header 中帶上
+      if (lineUserId) {
+        headers['x-line-user-id'] = lineUserId;
+      }
+
       const response = await fetch(`/api/records/${recordId}`, {
         credentials: 'include',
+        headers,
       });
 
       if (response.ok) {
@@ -120,11 +153,18 @@ function RecordDetailContent() {
       setIsSaving(true);
       setError(null);
 
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      };
+      
+      // 如果有 LINE user ID，在 header 中帶上
+      if (lineUserId) {
+        headers['x-line-user-id'] = lineUserId;
+      }
+
       const response = await fetch(`/api/records/${recordId}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         credentials: 'include',
         body: JSON.stringify({
           amount: parseFloat(editForm.amount),
@@ -184,8 +224,16 @@ function RecordDetailContent() {
       setIsDeleting(true);
       setError(null);
 
+      const headers: HeadersInit = {};
+      
+      // 如果有 LINE user ID，在 header 中帶上
+      if (lineUserId) {
+        headers['x-line-user-id'] = lineUserId;
+      }
+
       const response = await fetch(`/api/records/${recordId}`, {
         method: 'DELETE',
+        headers,
         credentials: 'include',
       });
 

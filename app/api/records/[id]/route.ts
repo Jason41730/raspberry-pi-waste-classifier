@@ -14,13 +14,30 @@ import {
   type AccountRecord,
 } from '@/lib/accountDb';
 import { auth } from '@/lib/auth';
+import { getWebUserIdFromLine } from '@/lib/userMapping';
 
 /**
- * 取得當前使用者 ID（從 NextAuth session）
+ * 取得當前使用者 ID（從 NextAuth session 或 LIFF LINE user ID）
  */
-async function getCurrentUserId(): Promise<string | null> {
+async function getCurrentUserId(request: NextRequest): Promise<string | null> {
+  // 先嘗試從 NextAuth session 取得
   const session = await auth();
-  return session?.user?.id || null;
+  if (session?.user?.id) {
+    return session.user.id;
+  }
+
+  // 如果沒有 session，嘗試從 header 中取得 LINE user ID（LIFF 環境）
+  const lineUserId = request.headers.get('x-line-user-id');
+  if (lineUserId) {
+    try {
+      return await getWebUserIdFromLine(lineUserId);
+    } catch (error) {
+      console.error('Error getting web user ID from LINE:', error);
+      return null;
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -32,7 +49,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const userId = await getCurrentUserId();
+    const userId = await getCurrentUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -68,7 +85,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const userId = await getCurrentUserId();
+    const userId = await getCurrentUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -130,7 +147,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const userId = await getCurrentUserId();
+    const userId = await getCurrentUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },
