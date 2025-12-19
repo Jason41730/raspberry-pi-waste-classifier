@@ -46,6 +46,15 @@ export default function Header() {
     setIsDropdownOpen(false);
   };
 
+  const handlePlanovaClick = () => {
+    // 清除 welcome 完成標記，讓 intro 頁面重新顯示
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('planovaWelcomeComplete');
+    }
+    // 重定向到首頁，會觸發 intro 頁面
+    router.push('/');
+  };
+
   const isLoading = status === "loading";
   const isDark = theme === "dark";
 
@@ -53,10 +62,14 @@ export default function Header() {
     <header className="fixed top-0 left-0 right-0 h-20 bg-planova-cadetBlue z-50 transition-colors shadow-lg">
       <div className="px-6 h-full flex items-center justify-between w-full">
         {/* Planova 標誌 - 左側 */}
-        <div className="flex flex-col">
+        <button
+          onClick={handlePlanovaClick}
+          className="flex flex-col hover:opacity-80 transition-opacity cursor-pointer"
+          title="點擊查看 intro 頁面"
+        >
           <h1 className="text-3xl font-bold text-white leading-tight">Planova</h1>
           <p className="text-xs text-white/80 font-normal mt-0.5">智能理財規劃</p>
-        </div>
+        </button>
 
         {/* 右側：主題切換 + 用戶下拉選單 */}
         <div className="flex items-center space-x-3">
