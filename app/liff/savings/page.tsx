@@ -15,6 +15,8 @@ import GoalAllocationList from "@/components/savings/GoalAllocationList";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import type { SavingsSummary, FinancialGoal } from "@/types";
+import { useLiffAuth } from "@/hooks/useLiffAuth";
+import { createLiffHeaders } from "@/lib/liffAuth";
 
 function SavingsContent() {
   const searchParams = useSearchParams();
@@ -23,54 +25,45 @@ function SavingsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAllocating, setIsAllocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [liffInitialized, setLiffInitialized] = useState(false);
 
   // 從 URL 參數取得預選目標
   const preselectedGoalId = searchParams.get("goalId");
 
+  // 使用統一的 LIFF 認證 Hook
+  const { lineUserId, isInitialized: liffInitialized, isLoading: liffLoading, error: liffError } = useLiffAuth();
+
+  // 當 lineUserId 設置後，載入資料
   useEffect(() => {
-    // 初始化 LIFF
-    const initLIFF = async () => {
-      try {
-        // 動態載入 @line/liff
-        const liffModule = await import('@line/liff');
-        const liff = liffModule.default;
-
-        await liff.init({ liffId: '2008670030-uMRMPqNb' });
-        
-        if (!liff.isLoggedIn()) {
-          // 在外部瀏覽器開啟時，需要登入
-          // 設定 redirectUri 為 /liff 中轉頁面，並將當前路徑放在 liff.state 中
-          const currentPath = window.location.pathname + window.location.search;
-          const redirectUri = `${window.location.origin}/liff?liff.state=${encodeURIComponent(currentPath)}`;
-          console.log('Logging in, redirecting to:', redirectUri);
-          liff.login({ redirectUri });
-          return;
-        }
-
-        // 已登入，直接載入資料
-        setLiffInitialized(true);
-        loadData();
-      } catch (error) {
-        console.error('LIFF initialization error:', error);
-        setError('無法初始化 LINE 應用程式，請稍後再試');
-        setIsLoading(false);
-      }
-    };
-
-    initLIFF();
-  }, []);
+    if (liffInitialized && lineUserId) {
+      loadData();
+    }
+  }, [liffInitialized, lineUserId]);
+  
+  // 處理 LIFF 錯誤
+  useEffect(() => {
+    if (liffError) {
+      setError(liffError);
+      setIsLoading(false);
+    }
+  }, [liffError]);
 
   const loadData = async () => {
     try {
       setIsLoading(true);
       setError(null);
 
+      // 建立包含 LINE user ID 的 headers
+      const headers = createLiffHeaders(lineUserId);
+
       // 載入總儲蓄池摘要
       const summaryResponse = await fetch("/api/savings/summary", {
         credentials: "include",
+        headers,
       });
       if (!summaryResponse.ok) {
+        if (summaryResponse.status === 401) {
+          throw new Error("未授權，請確認您已登入 LINE");
+        }
         throw new Error("載入總儲蓄池資訊失敗");
       }
       const summaryData = await summaryResponse.json();
@@ -79,6 +72,7 @@ function SavingsContent() {
       // 載入目標列表
       const goalsResponse = await fetch("/api/goals", {
         credentials: "include",
+        headers,
       });
       if (!goalsResponse.ok) {
         throw new Error("載入目標列表失敗");
@@ -98,11 +92,14 @@ function SavingsContent() {
       setIsAllocating(true);
       setError(null);
 
+      const headers = {
+        ...createLiffHeaders(lineUserId),
+        'Content-Type': 'application/json',
+      };
+
       const response = await fetch("/api/savings/allocate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         credentials: "include",
         body: JSON.stringify({ allocations }),
       });
@@ -127,11 +124,14 @@ function SavingsContent() {
       setIsAllocating(true);
       setError(null);
 
+      const headers = {
+        ...createLiffHeaders(lineUserId),
+        'Content-Type': 'application/json',
+      };
+
       const response = await fetch("/api/savings/adjust", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         credentials: "include",
         body: JSON.stringify({ goalId, newAmount }),
       });
@@ -166,11 +166,14 @@ function SavingsContent() {
       setIsAllocating(true);
       setError(null);
 
+      const headers = {
+        ...createLiffHeaders(lineUserId),
+        'Content-Type': 'application/json',
+      };
+
       const response = await fetch("/api/savings/unallocate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         credentials: "include",
         body: JSON.stringify({ goalId }),
       });
@@ -190,7 +193,7 @@ function SavingsContent() {
     }
   };
 
-  if (!liffInitialized) {
+  if (liffLoading || !liffInitialized) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
         <LoadingAnimation message="正在初始化..." />

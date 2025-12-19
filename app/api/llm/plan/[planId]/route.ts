@@ -6,26 +6,18 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import type { LLMPlan } from '@/types';
+import { getRelatedUserIdsFromRequest } from '@/lib/apiAuth';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ planId: string }> }
 ) {
   try {
-    // 檢查認證
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
-
-    const userId = session.user.id;
+    // 檢查認證（支援 NextAuth session 和 LIFF LINE user ID）
+    const relatedUserIds = await getRelatedUserIdsFromRequest(request);
     const { planId } = await params;
 
     // 驗證 planId 格式
@@ -40,9 +32,10 @@ export async function GET(
     const db = await getDb();
     const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
 
+    // 查詢所有相關使用者的規劃
     const planDoc = await plansCollection.findOne({
       _id: new ObjectId(planId),
-      userId: userId, // 確保只能讀取自己的規劃
+      userId: { $in: relatedUserIds }, // 支援使用者對應
     });
 
     if (!planDoc) {

@@ -13,46 +13,32 @@ import EnhancedNotionReport from "@/components/planning/EnhancedNotionReport";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import type { LLMPlan } from "@/types";
+import { useLiffAuth } from "@/hooks/useLiffAuth";
+import { createLiffHeaders } from "@/lib/liffAuth";
 
 function PlanningContent() {
   const searchParams = useSearchParams();
   const [plan, setPlan] = useState<LLMPlan | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [liffInitialized, setLiffInitialized] = useState(false);
 
+  // 使用統一的 LIFF 認證 Hook
+  const { lineUserId, isInitialized: liffInitialized, isLoading: liffLoading, error: liffError } = useLiffAuth();
+
+  // 當 lineUserId 設置後，載入規劃
   useEffect(() => {
-    // 初始化 LIFF
-    const initLIFF = async () => {
-      try {
-        // 動態載入 @line/liff
-        const liffModule = await import('@line/liff');
-        const liff = liffModule.default;
-
-        await liff.init({ liffId: '2008670030-uMRMPqNb' });
-        
-        if (!liff.isLoggedIn()) {
-          // 在外部瀏覽器開啟時，需要登入
-          // 設定 redirectUri 為 /liff 中轉頁面，並將當前路徑放在 liff.state 中
-          const currentPath = window.location.pathname + window.location.search;
-          const redirectUri = `${window.location.origin}/liff?liff.state=${encodeURIComponent(currentPath)}`;
-          console.log('Logging in, redirecting to:', redirectUri);
-          liff.login({ redirectUri });
-          return;
-        }
-
-        // 已登入，直接載入資料
-        setLiffInitialized(true);
-        loadPlan();
-      } catch (error) {
-        console.error('LIFF initialization error:', error);
-        setError('無法初始化 LINE 應用程式，請稍後再試');
-        setIsLoading(false);
-      }
-    };
-
-    initLIFF();
-  }, []);
+    if (liffInitialized && lineUserId) {
+      loadPlan();
+    }
+  }, [liffInitialized, lineUserId]);
+  
+  // 處理 LIFF 錯誤
+  useEffect(() => {
+    if (liffError) {
+      setError(liffError);
+      setIsLoading(false);
+    }
+  }, [liffError]);
 
   const loadPlan = async () => {
     try {
@@ -61,22 +47,29 @@ function PlanningContent() {
 
       const planId = searchParams.get('planId');
       
+      // 建立包含 LINE user ID 的 headers
+      const headers = createLiffHeaders(lineUserId);
+      
       let response;
       if (planId) {
         // 使用 planId 取得特定規劃
         response = await fetch(`/api/llm/plan/${planId}`, {
           credentials: 'include',
+          headers,
         });
       } else {
         // 沒有 planId，取得最新規劃
         response = await fetch('/api/llm/plan', {
           credentials: 'include',
+          headers,
         });
       }
 
       if (response.ok) {
         const data = await response.json();
         setPlan(data);
+      } else if (response.status === 401) {
+        setError('未授權，請確認您已登入 LINE');
       } else if (response.status === 404) {
         setError('找不到財務規劃報告，請先在 LINE Bot 中生成報告');
       } else {
@@ -91,7 +84,7 @@ function PlanningContent() {
     }
   };
 
-  if (!liffInitialized) {
+  if (liffLoading || !liffInitialized) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
         <LoadingAnimation message="正在初始化..." />

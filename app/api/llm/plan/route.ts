@@ -12,6 +12,7 @@ import { getFinancialGoals } from '@/lib/goalsDb';
 import { generateFinancialPlan } from '@/lib/planGenerator';
 import { getDb, COLLECTIONS } from '@/lib/mongodb';
 import { getRelatedUserIds } from '@/lib/userMapping';
+import { getRelatedUserIdsFromRequest } from '@/lib/apiAuth';
 import { ObjectId } from 'mongodb';
 import type { LLMPlan, FinancialGoal } from '@/types';
 
@@ -257,24 +258,16 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
   try {
-    // 檢查認證
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+    // 檢查認證（支援 NextAuth session 和 LIFF LINE user ID）
+    const relatedUserIds = await getRelatedUserIdsFromRequest(request);
 
-    const userId = session.user.id;
-
-    // 從 MongoDB 讀取最新的規劃
+    // 從 MongoDB 讀取最新的規劃（支援使用者對應）
     const db = await getDb();
     const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
 
     const latestPlan = await plansCollection
       .findOne(
-        { userId },
+        { userId: { $in: relatedUserIds } },
         { sort: { createdAt: -1 } }
       );
 
