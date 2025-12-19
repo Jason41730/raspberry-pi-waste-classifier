@@ -5,7 +5,7 @@
 ### LINE Bot
 - [LINE Bot 功能指南](./LINE_BOT_GUIDE.md) - 完整功能說明和技術架構
 - [LINE Bot Flow 設計](./LINE_BOT_FLOW_DESIGN.md) - 詳細的流程設計和實作細節
-- [財務規劃資料持久化](./PLAN_DATA_PERSISTENCE.md) - 資料保存邏輯和跨平台一致性
+- [LIFF 架構](./LIFF_ARCHITECTURE.md) - LIFF 整合架構和認證流程
 
 ### 財務規劃
 - [Prompt 設計指南](./PROMPT_GUIDE.md) - LLM Prompt 設計原則和最佳實踐
@@ -21,10 +21,6 @@
 - [LINE Rich Menu 設定](./LINE_RICH_MENU_SETUP.md) - Rich Menu 設定步驟
 - [LINE Rich Menu 動作指南](./LINE_RICH_MENU_ACTION_GUIDE.md) - 按鈕動作類型說明
 - [Carousel 圖片流程](./CAROUSEL_IMAGE_FLOW.md) - 圖片生成邏輯
-
-## 規劃文檔
-
-- [Rich Menu 圖片需求](./RICH_MENU_IMAGE_REQUIREMENTS.md) - 圖片規格說明
 
 ## 測試
 
