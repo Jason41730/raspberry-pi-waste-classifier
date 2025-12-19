@@ -3,7 +3,9 @@ import os
 import db
 import json
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
+import base64
+from typing import Optional, Literal
+from pydantic import BaseModel, field_validator
 def call_tool(name, args):
     if name == "add_expense":
         return db.add_expense(**args)
@@ -155,6 +157,47 @@ def chat(user_text, user_id="u1"):
 
     return follow.output_text
 
+
+
+
+class ImageGuess(BaseModel):
+    kind: Literal["receipt", "item", "unknown"]
+    item_name: str
+    category: Optional[str] = None
+    amount: Optional[float] = None
+    currency: str = "TWD"
+    note: str = ""
+    confidence: float
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def fix_currency(cls, v):
+        if v is None or (isinstance(v, str) and v.strip() == ""):
+            return "TWD"
+        return v
+
+def guess_from_image(image_bytes: bytes, mime: str = "image/jpeg") -> ImageGuess:
+    b64 = base64.b64encode(image_bytes).decode("utf-8")
+
+    prompt = (
+        "你是記帳助理。請分析圖片：\n"
+        "1) 如果是收據/發票：抽出總額（amount）、店名/關鍵資訊（note）、建議分類（category）。\n"
+        "2) 如果是物品照片：辨識物品名稱（item_name）、建議分類（category）、備註（note）。價格要決定。\n"
+        "3) kind 請填 receipt/item/unknown，confidence 0~1。\n"
+    )
+
+    resp = client.responses.parse(
+        model="gpt-5-mini",
+        input=[{
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": prompt},
+                {"type": "input_image", "image_url": f"data:{mime};base64,{b64}"},
+            ],
+        }],
+        text_format=ImageGuess,
+    )
+    return resp.output_parsed
 
 if __name__ == "__main__":
     # 確保資料表已經建好
