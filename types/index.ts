@@ -72,3 +72,26 @@ export interface SavingsSummary {
     progress: number;
   }>;
 }
+
+// OCR 圖像識別結果（參考 JayLin 的 ImageGuess 設計）
+export type OCRKind = 'receipt' | 'item' | 'unknown';
+
+export interface ImageGuess {
+  kind: OCRKind;
+  itemName?: string;
+  category?: string;
+  amount?: number;
+  currency?: string;
+  note?: string;
+  confidence: number;
+  date?: string;
+}
+
+// Pending Expense（等待使用者補金額的圖片識別結果）
+export interface PendingExpense {
+  userId: string;
+  category?: string;
+  note?: string;
+  imageUrl?: string;
+  createdAt: Date;
+}

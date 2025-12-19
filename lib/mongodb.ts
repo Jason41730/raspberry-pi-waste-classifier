@@ -71,4 +71,5 @@ export const COLLECTIONS = {
   LLM_PLANS: 'llmPlans',            // LLM 生成的規劃
   EXPENSES: 'expenses',              // LINE Bot 使用的簡化版記帳（過渡期，未來會移除）
   CONVERSATIONS: 'conversations',    // 對話歷史
+  PENDING_EXPENSES: 'pendingExpenses', // 等待使用者補金額的圖片識別結果
 } as const;

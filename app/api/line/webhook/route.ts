@@ -8,6 +8,9 @@ import { deleteAccountRecord } from '@/lib/accountDb';
 import { createRecordsCarousel, createGoalsCarousel, createSavingsAllocationCarousel } from '@/lib/lineCarousel';
 // import { generateFinancialPlan } from '@/lib/planGenerator'; // 已移除：不再在 LINE Bot 中生成財務報告
 import { calculateSavingsSummary } from '@/lib/savingsAllocation';
+import { downloadLineImage } from '@/lib/lineImageDownload';
+import { uploadBufferToCloudinary } from '@/lib/cloudinaryUpload';
+import { savePendingExpense, getPendingExpense, clearPendingExpense } from '@/lib/pendingExpenseDb';
 import crypto from 'crypto';
 
 // LINE Bot 設定 (Messaging API)
@@ -143,10 +146,97 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
+      // 處理圖片訊息（實驗性功能，由環境變數控制）
+      if (
+        process.env.EXPERIMENTAL_OCR === '1' &&
+        event.type === 'message' &&
+        event.message.type === 'image'
+      ) {
+        const lineUserId = event.source.userId;
+        const messageId = event.message.id;
+
+        if (!lineUserId || !messageId) {
+          console.error('Missing user ID or message ID in image event');
+          continue;
+        }
+
+        try {
+          console.log('Processing image message:', { lineUserId, messageId });
+
+          // 取得對應的 web_user_id
+          const userId = await getWebUserIdFromLine(lineUserId);
+
+          // 1. 從 LINE Content API 下載圖片
+          const imageBuffer = await downloadLineImage(messageId);
+
+          // 2. 上傳到 Cloudinary
+          const imageUrl = await uploadBufferToCloudinary(imageBuffer);
+
+          // 3. 呼叫 OCR v2 API
+          const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
+            || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
+          
+          const ocrResponse = await fetch(`${baseUrl}/api/upload/ocr-v2`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageUrl }),
+          });
+
+          if (!ocrResponse.ok) {
+            throw new Error('OCR API 呼叫失敗');
+          }
+
+          const ocrResult = await ocrResponse.json();
+          const guess = ocrResult.guess;
+
+          // 4. 根據識別結果決定流程
+          if (guess.kind === 'receipt' && guess.amount) {
+            // 收據且抓到總額：直接記帳
+            const note = guess.note || '收據識別';
+            const dateStr = guess.date ? `，日期 ${guess.date}` : '';
+            const replyText = await chat(
+              `幫我記一筆 ${guess.category || '其他'} ${guess.amount} 元，備註 ${note}${dateStr}`,
+              userId
+            );
+            
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: replyText,
+            });
+          } else {
+            // 物品照/抓不到金額：先存 pending，等使用者回金額
+            await savePendingExpense(userId, {
+              category: guess.category,
+              note: guess.note || guess.itemName,
+              imageUrl,
+            });
+
+            const itemName = guess.itemName || '物品';
+            const category = guess.category || '未分類';
+            
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: `我看起來是：${itemName}\n建議分類：${category}\n請回覆金額（例如：35），我就幫你記帳。`,
+            });
+          }
+        } catch (error) {
+          console.error('Error processing image:', error);
+          try {
+            await client.replyMessage(event.replyToken, {
+              type: 'text',
+              text: '❌ 圖片辨識目前有點問題，晚點再試試看 QQ',
+            });
+          } catch (replyError) {
+            console.error('Failed to send error reply:', replyError);
+          }
+        }
+        continue;
+      }
+
       // 處理文字訊息
       if (event.type === 'message' && event.message.type === 'text') {
         const lineUserId = event.source.userId;
-        const userText = event.message.text;
+        const userText = event.message.text.trim();
 
         if (!lineUserId) {
           console.error('Missing user ID');
@@ -158,6 +248,45 @@ export async function POST(request: NextRequest) {
           
           // 取得對應的 web_user_id（用於查詢資料庫）
           const userId = await getWebUserIdFromLine(lineUserId);
+
+          // 檢查是否有 pending expense（實驗性功能）
+          if (process.env.EXPERIMENTAL_OCR === '1') {
+            const pending = await getPendingExpense(userId);
+            
+            if (pending) {
+              // 取消 pending
+              if (userText.toLowerCase() === '取消' || userText.toLowerCase() === 'cancel') {
+                await clearPendingExpense(userId);
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: '已取消上一張照片的待記帳項目。',
+                });
+                continue;
+              }
+              
+              // 提取金額
+              const amountMatch = userText.match(/(\d+(?:\.\d+)?)/);
+              if (amountMatch) {
+                const amount = parseFloat(amountMatch[1]);
+                const replyText = await chat(
+                  `幫我記一筆 ${pending.category || '其他'} ${amount} 元，備註 ${pending.note || ''}`,
+                  userId
+                );
+                await clearPendingExpense(userId);
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: replyText,
+                });
+                continue;
+              } else {
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: '我已辨識上一張照片，請直接回覆金額（例如：35）。',
+                });
+                continue;
+              }
+            }
+          }
           
           // 處理 Rich Menu 觸發的快捷訊息
           if (userText === '記帳') {
