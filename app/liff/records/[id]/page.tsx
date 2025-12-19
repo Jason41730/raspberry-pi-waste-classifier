@@ -109,6 +109,24 @@ function RecordDetailContent() {
 
   const handleEdit = () => {
     if (record) {
+      // 初始化編輯表單
+      let dateStr = '';
+      if (record.date) {
+        const dateValue = record.date as string | Date;
+        if (typeof dateValue === 'string') {
+          dateStr = dateValue.split('T')[0];
+        } else if (dateValue instanceof Date) {
+          dateStr = dateValue.toISOString().split('T')[0];
+        } else {
+          dateStr = String(dateValue);
+        }
+      }
+      setEditForm({
+        amount: record.amount.toString(),
+        category: record.category || '',
+        description: record.description || '',
+        date: dateStr,
+      });
       setIsEditing(true);
     }
   };
@@ -325,85 +343,176 @@ function RecordDetailContent() {
             </div>
 
             {/* 記錄資訊 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* 類型 */}
-              <div>
-                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  類型
-                </label>
-                <p className={`mt-1 text-lg font-semibold ${typeColor}`}>
-                  {typeLabel}
-                </p>
-              </div>
+            {isEditing ? (
+              /* 編輯表單 */
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* 金額 */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      金額 *
+                    </label>
+                    <Input
+                      type="number"
+                      value={editForm.amount}
+                      onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                      placeholder="請輸入金額"
+                      required
+                    />
+                  </div>
 
-              {/* 金額 */}
-              <div>
-                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  金額
-                </label>
-                <p className={`mt-1 text-2xl font-bold ${typeColor}`}>
-                  {formatCurrency(record.amount)}
-                </p>
-              </div>
+                  {/* 類別 */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      類別
+                    </label>
+                    <select
+                      value={editForm.category}
+                      onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">選擇類別</option>
+                      {(record.type === 'expense' ? expenseCategories : incomeCategories).map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              {/* 類別 */}
-              <div>
-                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  類別
-                </label>
-                <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
-                  {record.category || '未分類'}
-                </p>
-              </div>
+                  {/* 日期 */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      日期 *
+                    </label>
+                    <Input
+                      type="date"
+                      value={editForm.date}
+                      onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                      required
+                    />
+                  </div>
 
-              {/* 日期 */}
-              <div>
-                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  日期
-                </label>
-                <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
-                  {formatDate(record.date instanceof Date ? record.date : new Date(record.date))}
-                </p>
-              </div>
-
-              {/* 描述 */}
-              {record.description && (
-                <div className="md:col-span-2">
-                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                    描述
-                  </label>
-                  <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
-                    {record.description}
-                  </p>
-                </div>
-              )}
-
-              {/* 圖片 */}
-              {record.imageUrl && (
-                <div className="md:col-span-2">
-                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                    圖片
-                  </label>
-                  <div className="mt-2">
-                    <img
-                      src={record.imageUrl}
-                      alt="記帳記錄圖片"
-                      className="max-w-full h-auto rounded-lg border border-gray-200 dark:border-gray-700"
+                  {/* 描述 */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      描述
+                    </label>
+                    <Input
+                      type="text"
+                      value={editForm.description}
+                      onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                      placeholder="請輸入描述（選填）"
                     />
                   </div>
                 </div>
-              )}
 
-              {/* 來源 */}
-              <div>
-                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  來源
-                </label>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                  {record.source === 'web' ? '網頁版' : record.source === 'line' ? 'LINE Bot' : 'OCR'}
-                </p>
+                {/* 操作按鈕 */}
+                <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <Button
+                    onClick={handleCancel}
+                    variant="outline"
+                    disabled={isSaving}
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    onClick={handleSave}
+                    disabled={isSaving || !editForm.amount || !editForm.date}
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        儲存中...
+                      </>
+                    ) : (
+                      '儲存'
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
+            ) : (
+              /* 顯示模式 */
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* 類型 */}
+                <div>
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    類型
+                  </label>
+                  <p className={`mt-1 text-lg font-semibold ${typeColor}`}>
+                    {typeLabel}
+                  </p>
+                </div>
+
+                {/* 金額 */}
+                <div>
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    金額
+                  </label>
+                  <p className={`mt-1 text-2xl font-bold ${typeColor}`}>
+                    {formatCurrency(record.amount)}
+                  </p>
+                </div>
+
+                {/* 類別 */}
+                <div>
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    類別
+                  </label>
+                  <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
+                    {record.category || '未分類'}
+                  </p>
+                </div>
+
+                {/* 日期 */}
+                <div>
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    日期
+                  </label>
+                  <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
+                    {formatDate(record.date instanceof Date ? record.date : new Date(record.date))}
+                  </p>
+                </div>
+
+                {/* 描述 */}
+                {record.description && (
+                  <div className="md:col-span-2">
+                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                      描述
+                    </label>
+                    <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
+                      {record.description}
+                    </p>
+                  </div>
+                )}
+
+                {/* 圖片 */}
+                {record.imageUrl && (
+                  <div className="md:col-span-2">
+                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                      圖片
+                    </label>
+                    <div className="mt-2">
+                      <img
+                        src={record.imageUrl}
+                        alt="記帳記錄圖片"
+                        className="max-w-full h-auto rounded-lg border border-gray-200 dark:border-gray-700"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* 來源 */}
+                <div>
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    來源
+                  </label>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                    {record.source === 'web' ? '網頁版' : record.source === 'line' ? 'LINE Bot' : 'OCR'}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </Card>
       </div>
