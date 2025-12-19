@@ -48,7 +48,7 @@ export interface AccountRecordFilters {
 /**
  * 從 MongoDB 文件轉換為 AccountRecord
  */
-function fromMongoDB(doc: any): AccountRecord {
+export function fromMongoDB(doc: any): AccountRecord {
   return {
     id: doc._id?.toString(),
     userId: doc.userId,

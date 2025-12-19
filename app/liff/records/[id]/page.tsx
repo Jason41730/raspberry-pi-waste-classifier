@@ -66,9 +66,10 @@ function RecordDetailContent() {
         // 取得 LINE user ID
         try {
           const profile = await liff.getProfile();
-          setLineUserId(profile.userId);
+          const userId = profile.userId;
+          setLineUserId(userId);
           setLiffInitialized(true);
-          loadRecord();
+          // 設置 lineUserId 後，useEffect 會自動觸發 loadRecord
         } catch (profileError) {
           console.error('Failed to get LINE profile:', profileError);
           setError('無法取得 LINE 用戶資訊，請稍後再試');
@@ -83,6 +84,13 @@ function RecordDetailContent() {
 
     initLIFF();
   }, []);
+
+  // 當 lineUserId 和 recordId 都設置後，載入記錄
+  useEffect(() => {
+    if (liffInitialized && lineUserId && recordId) {
+      loadRecord();
+    }
+  }, [liffInitialized, lineUserId, recordId]);
 
   const loadRecord = async () => {
     try {

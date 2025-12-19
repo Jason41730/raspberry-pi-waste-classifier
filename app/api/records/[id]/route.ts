@@ -14,7 +14,7 @@ import {
   type AccountRecord,
 } from '@/lib/accountDb';
 import { auth } from '@/lib/auth';
-import { getWebUserIdFromLine } from '@/lib/userMapping';
+import { getWebUserIdFromLine, getRelatedUserIds } from '@/lib/userMapping';
 
 /**
  * 取得當前使用者 ID（從 NextAuth session 或 LIFF LINE user ID）
@@ -58,13 +58,31 @@ export async function GET(
     }
 
     const { id } = await params;
-    const record = await getAccountRecordById(id, userId);
+    
+    // 取得所有相關的 user_id（支援使用者對應）
+    const relatedUserIds = await getRelatedUserIds(userId);
+    
+    // 查詢所有相關使用者的記錄
+    const db = await getDb();
+    const { COLLECTIONS } = await import('@/lib/mongodb');
+    const collection = db.collection(COLLECTIONS.ACCOUNT_RECORDS);
+    const { ObjectId } = await import('mongodb');
+    
+    const record = await collection.findOne({
+      _id: new ObjectId(id),
+      userId: { $in: relatedUserIds },
+    });
+    
     if (!record) {
       return NextResponse.json(
         { error: 'Record not found' },
         { status: 404 }
       );
     }
+    
+    // 轉換為 AccountRecord 格式
+    const { fromMongoDB } = await import('@/lib/accountDb');
+    const accountRecord = fromMongoDB(record);
 
     return NextResponse.json(record);
   } catch (error) {
