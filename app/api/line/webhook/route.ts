@@ -314,7 +314,7 @@ export async function POST(request: NextRequest) {
               
               // 生成 LIFF URL
               const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com';
-              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
+              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/liff/planning?planId=${planId}`;
 
               // 回覆文字摘要 + LIFF 按鈕
               await client.replyMessage(event.replyToken, {

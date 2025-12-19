@@ -213,7 +213,7 @@ export function createSavingsAllocationCarousel(
       {
         type: 'uri' as const,
         label: '編輯分配',
-        uri: `https://liff.line.me/2008670030-uMRMPqNb/savings`,
+        uri: `https://liff.line.me/2008670030-uMRMPqNb/liff/savings`,
       },
     ],
   });
@@ -235,7 +235,7 @@ export function createSavingsAllocationCarousel(
         {
           type: 'uri' as const,
           label: '編輯分配',
-          uri: `https://liff.line.me/2008670030-uMRMPqNb/savings?goalId=${goal.id}`,
+          uri: `https://liff.line.me/2008670030-uMRMPqNb/liff/savings?goalId=${goal.id}`,
         },
       ],
     });
