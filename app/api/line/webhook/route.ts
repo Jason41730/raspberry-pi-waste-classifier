@@ -339,7 +339,7 @@ export async function POST(request: NextRequest) {
               // 生成 LIFF URL
               const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
                 || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/liff/planning?planId=${planId}`;
+              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
 
               // 回覆文字摘要 + LIFF 按鈕
               await client.replyMessage(event.replyToken, {

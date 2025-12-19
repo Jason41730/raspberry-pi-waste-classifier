@@ -23,6 +23,20 @@ function SavingsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session } = useSession();
+  
+  // 檢測是否在 LIFF 環境中
+  useEffect(() => {
+    // 檢查 URL 是否包含 liff.line.me 或 referrer
+    const isLIFF = typeof window !== 'undefined' && (
+      window.location.href.includes('liff.line.me') ||
+      document.referrer.includes('liff.line.me')
+    );
+    
+    if (isLIFF) {
+      // 如果是 LIFF，重定向到 LIFF 專用頁面
+      router.replace('/liff/savings' + window.location.search);
+    }
+  }, [router]);
   const [summary, setSummary] = useState<SavingsSummary | null>(null);
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
