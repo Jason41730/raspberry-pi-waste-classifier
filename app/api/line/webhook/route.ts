@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Client, validateSignature, WebhookEvent } from '@line/bot-sdk';
 import { chat } from '@/lib/expenseAgent';
-import { getWebUserIdFromLine } from '@/lib/userMapping';
+import { getWebUserIdFromLine, getRelatedUserIds } from '@/lib/userMapping';
 import { getAccountRecords } from '@/lib/accountDb';
 import { getFinancialGoals } from '@/lib/goalsDb';
 import { deleteAccountRecord } from '@/lib/accountDb';
@@ -175,10 +175,22 @@ export async function POST(request: NextRequest) {
               text: replyText,
             });
           } else if (userText === '查詢記錄' || userText === '查詢紀錄' || userText === '查看記錄' || userText === '查看紀錄') {
-            // 查詢最近 10 筆記錄
-            const records = await getAccountRecords(userId, {
-              limit: 10,
-            });
+            // 取得所有相關的 user_id（支援使用者對應）
+            const relatedUserIds = await getRelatedUserIds(userId);
+            
+            // 查詢所有相關使用者的記錄
+            const allRecords: any[] = [];
+            for (const uid of relatedUserIds) {
+              const records = await getAccountRecords(uid, {
+                limit: 10,
+              });
+              allRecords.push(...records);
+            }
+            
+            // 排序（由新到舊）並限制筆數
+            const records = allRecords
+              .sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime())
+              .slice(0, 10);
 
             if (records.length === 0) {
               await client.replyMessage(event.replyToken, {
@@ -267,15 +279,27 @@ export async function POST(request: NextRequest) {
           } else if (userText === '財務規劃' || userText === '生成報告' || userText === '規劃報告') {
             // 同步生成財務規劃報告
             try {
+              // 取得所有相關的 user_id（支援使用者對應）
+              const relatedUserIds = await getRelatedUserIds(userId);
+              
               // 取得記帳記錄（最近 90 天）
               const endDate = new Date();
               const startDate = new Date();
               startDate.setDate(startDate.getDate() - 90);
-              const records = await getAccountRecords(userId, {
-                startDate: startDate.toISOString().split('T')[0],
-                endDate: endDate.toISOString().split('T')[0],
-                limit: 1000,
-              });
+              
+              // 查詢所有相關使用者的記錄
+              const allRecords: any[] = [];
+              for (const uid of relatedUserIds) {
+                const records = await getAccountRecords(uid, {
+                  startDate: startDate.toISOString().split('T')[0],
+                  endDate: endDate.toISOString().split('T')[0],
+                  limit: 1000,
+                });
+                allRecords.push(...records);
+              }
+              
+              // 排序（由新到舊）
+              const records = allRecords.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 
               // 取得財務目標
               const goals = await getFinancialGoals(userId);
