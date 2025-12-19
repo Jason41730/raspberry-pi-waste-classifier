@@ -130,23 +130,58 @@ export async function PUT(
       );
     }
 
-    const updates: any = {};
-    if (type) updates.type = type;
-    if (amount !== undefined) updates.amount = amount;
-    if (category !== undefined) updates.category = category;
-    if (description !== undefined) updates.description = description;
-    if (date) updates.date = date;
-    if (imageUrl !== undefined) updates.imageUrl = imageUrl;
-
-    const record = await updateAccountRecord(id, userId, updates);
-    if (!record) {
+    // 取得所有相關的 user_id（支援使用者對應）
+    const relatedUserIds = await getRelatedUserIds(userId);
+    
+    // 查詢記錄是否存在（使用所有相關使用者 ID）
+    const db = await getDb();
+    const collection = db.collection(COLLECTIONS.ACCOUNT_RECORDS);
+    const { ObjectId } = await import('mongodb');
+    
+    const existingRecord = await collection.findOne({
+      _id: new ObjectId(id),
+      userId: { $in: relatedUserIds },
+    });
+    
+    if (!existingRecord) {
       return NextResponse.json(
         { error: 'Record not found' },
         { status: 404 }
       );
     }
 
-    return NextResponse.json(record);
+    // 準備更新資料
+    const updates: any = {};
+    if (type) updates.type = type;
+    if (amount !== undefined) updates.amount = amount;
+    if (category !== undefined) updates.category = category;
+    if (description !== undefined) updates.description = description;
+    if (date) {
+      updates.date = date;
+      updates.ts = `${date}T12:00`; // 更新 ts
+    }
+    if (imageUrl !== undefined) updates.imageUrl = imageUrl;
+    updates.updatedAt = new Date();
+
+    // 更新記錄（使用原始記錄的 userId，確保更新正確的記錄）
+    const result = await collection.findOneAndUpdate(
+      { _id: new ObjectId(id), userId: existingRecord.userId },
+      { $set: updates },
+      { returnDocument: 'after' }
+    );
+
+    if (!result) {
+      return NextResponse.json(
+        { error: 'Failed to update record' },
+        { status: 500 }
+      );
+    }
+
+    // 轉換為 AccountRecord 格式
+    const { fromMongoDB } = await import('@/lib/accountDb');
+    const accountRecord = fromMongoDB(result);
+
+    return NextResponse.json(accountRecord);
   } catch (error) {
     console.error('Error updating record:', error);
     return NextResponse.json(
@@ -174,11 +209,37 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    const success = await deleteAccountRecord(id, userId);
-    if (!success) {
+    
+    // 取得所有相關的 user_id（支援使用者對應）
+    const relatedUserIds = await getRelatedUserIds(userId);
+    
+    // 查詢記錄是否存在（使用所有相關使用者 ID）
+    const db = await getDb();
+    const collection = db.collection(COLLECTIONS.ACCOUNT_RECORDS);
+    const { ObjectId } = await import('mongodb');
+    
+    const existingRecord = await collection.findOne({
+      _id: new ObjectId(id),
+      userId: { $in: relatedUserIds },
+    });
+    
+    if (!existingRecord) {
       return NextResponse.json(
         { error: 'Record not found' },
         { status: 404 }
+      );
+    }
+
+    // 刪除記錄（使用原始記錄的 userId）
+    const result = await collection.deleteOne({
+      _id: new ObjectId(id),
+      userId: existingRecord.userId,
+    });
+
+    if (result.deletedCount === 0) {
+      return NextResponse.json(
+        { error: 'Failed to delete record' },
+        { status: 500 }
       );
     }
 
