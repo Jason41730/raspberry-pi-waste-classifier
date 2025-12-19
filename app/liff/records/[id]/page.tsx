@@ -1,0 +1,314 @@
+/**
+ * 記帳記錄詳情 LIFF 頁面
+ * 
+ * 在 LINE 內顯示單筆記帳記錄的詳情
+ * URL: https://liff.line.me/2008670030-uMRMPqNb/records/[id]
+ */
+
+"use client";
+
+import { useEffect, useState, Suspense } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
+import ErrorAlert from "@/components/ui/ErrorAlert";
+import LoadingAnimation from "@/components/ui/LoadingAnimation";
+import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
+import type { AccountRecord } from "@/types";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { ArrowLeft, Trash2, Loader2 } from "lucide-react";
+
+function RecordDetailContent() {
+  const params = useParams();
+  const router = useRouter();
+  const [record, setRecord] = useState<AccountRecord | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [liffInitialized, setLiffInitialized] = useState(false);
+
+  const recordId = params.id as string;
+
+  useEffect(() => {
+    // 初始化 LIFF
+    const initLIFF = async () => {
+      try {
+        // 動態載入 @line/liff
+        const liffModule = await import('@line/liff');
+        const liff = liffModule.default;
+
+        await liff.init({ liffId: '2008670030-uMRMPqNb' });
+        
+        if (liff.isLoggedIn()) {
+          setLiffInitialized(true);
+          loadRecord();
+        } else {
+          // 如果未登入，導向登入
+          liff.login();
+        }
+      } catch (error) {
+        console.error('LIFF initialization error:', error);
+        setError('無法初始化 LINE 應用程式，請稍後再試');
+        setIsLoading(false);
+      }
+    };
+
+    initLIFF();
+  }, []);
+
+  const loadRecord = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const response = await fetch(`/api/records/${recordId}`, {
+        credentials: 'include',
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setRecord(data);
+      } else if (response.status === 404) {
+        setError('找不到此記帳記錄');
+      } else {
+        const data = await response.json().catch(() => ({ error: '載入記錄時發生錯誤' }));
+        setError(data.error || '載入記錄時發生錯誤');
+      }
+    } catch (err) {
+      console.error('Error loading record:', err);
+      setError('載入記錄時發生錯誤，請稍後再試');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm('確定要刪除此記帳記錄嗎？此操作無法復原。')) {
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      setError(null);
+
+      const response = await fetch(`/api/records/${recordId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+
+      if (response.ok) {
+        // 刪除成功，返回記錄列表（在 LINE 內顯示成功訊息）
+        alert('記錄已刪除');
+        // 關閉 LIFF 視窗
+        const liffModule = await import('@line/liff');
+        const liff = liffModule.default;
+        if (liff.isInClient()) {
+          liff.closeWindow();
+        } else {
+          router.push('/records');
+        }
+      } else {
+        const data = await response.json().catch(() => ({ error: '刪除失敗' }));
+        setError(data.error || '刪除失敗');
+      }
+    } catch (err) {
+      console.error('Error deleting record:', err);
+      setError('刪除記錄時發生錯誤，請稍後再試');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  if (!liffInitialized) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <LoadingAnimation message="正在初始化..." />
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+        <div className="max-w-2xl mx-auto space-y-4">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !record) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+        <div className="max-w-2xl mx-auto space-y-4">
+          <ErrorAlert message={error} />
+          <Button
+            onClick={() => {
+              const liffModule = import('@line/liff');
+              liffModule.then(m => {
+                if (m.default.isInClient()) {
+                  m.default.closeWindow();
+                } else {
+                  router.push('/records');
+                }
+              });
+            }}
+            variant="outline"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            返回
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!record) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+        <div className="max-w-2xl mx-auto space-y-4">
+          <Card>
+            <div className="text-center py-12">
+              <p className="text-gray-500 dark:text-gray-400">找不到此記帳記錄</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const typeLabel = record.type === 'expense' ? '支出' : '收入';
+  const typeColor = record.type === 'expense' 
+    ? 'text-red-600 dark:text-red-400' 
+    : 'text-green-600 dark:text-green-400';
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+      <div className="max-w-2xl mx-auto space-y-4">
+        {/* 錯誤提示 */}
+        {error && <ErrorAlert message={error} onDismiss={() => setError(null)} />}
+
+        {/* 記錄詳情 */}
+        <Card>
+          <div className="space-y-6">
+            {/* 標題 */}
+            <div className="flex items-center justify-between">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                記帳記錄詳情
+              </h1>
+              <Button
+                onClick={handleDelete}
+                variant="outline"
+                size="sm"
+                className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Trash2 className="w-4 h-4 mr-2" />
+                )}
+                刪除
+              </Button>
+            </div>
+
+            {/* 記錄資訊 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* 類型 */}
+              <div>
+                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  類型
+                </label>
+                <p className={`mt-1 text-lg font-semibold ${typeColor}`}>
+                  {typeLabel}
+                </p>
+              </div>
+
+              {/* 金額 */}
+              <div>
+                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  金額
+                </label>
+                <p className={`mt-1 text-2xl font-bold ${typeColor}`}>
+                  {formatCurrency(record.amount)}
+                </p>
+              </div>
+
+              {/* 類別 */}
+              <div>
+                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  類別
+                </label>
+                <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
+                  {record.category || '未分類'}
+                </p>
+              </div>
+
+              {/* 日期 */}
+              <div>
+                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  日期
+                </label>
+                <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
+                  {formatDate(record.date)}
+                </p>
+              </div>
+
+              {/* 描述 */}
+              {record.description && (
+                <div className="md:col-span-2">
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    描述
+                  </label>
+                  <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
+                    {record.description}
+                  </p>
+                </div>
+              )}
+
+              {/* 圖片 */}
+              {record.imageUrl && (
+                <div className="md:col-span-2">
+                  <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    圖片
+                  </label>
+                  <div className="mt-2">
+                    <img
+                      src={record.imageUrl}
+                      alt="記帳記錄圖片"
+                      className="max-w-full h-auto rounded-lg border border-gray-200 dark:border-gray-700"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 來源 */}
+              <div>
+                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  來源
+                </label>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  {record.source === 'web' ? '網頁版' : record.source === 'line' ? 'LINE Bot' : 'OCR'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export default function LIFFRecordDetailPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <LoadingAnimation message="正在載入..." />
+      </div>
+    }>
+      <RecordDetailContent />
+    </Suspense>
+  );
+}
+

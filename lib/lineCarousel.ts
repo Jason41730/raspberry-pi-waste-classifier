@@ -90,7 +90,7 @@ export function createRecordsCarousel(
       {
         type: 'uri' as const,
         label: '查看詳情',
-        uri: `${baseUrl}/records/${recordId}`,
+        uri: `https://liff.line.me/2008670030-uMRMPqNb/records/${recordId}`,
       },
       {
         type: 'postback' as const,

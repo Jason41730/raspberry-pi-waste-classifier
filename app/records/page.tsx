@@ -35,6 +35,21 @@ type RecordForm = z.infer<typeof recordSchema>;
 export default function RecordsPage() {
   const router = useRouter();
   const { data: session } = useSession();
+  
+  // 檢測是否在 LIFF 環境中
+  useEffect(() => {
+    // 檢查 URL 是否包含 liff.line.me 或 referrer
+    const isLIFF = typeof window !== 'undefined' && (
+      window.location.href.includes('liff.line.me') ||
+      document.referrer.includes('liff.line.me')
+    );
+    
+    if (isLIFF) {
+      // 如果是 LIFF，重定向到 LIFF 專用頁面
+      router.replace('/liff/records' + window.location.search);
+    }
+  }, [router]);
+  
   const [records, setRecords] = useState<AccountRecord[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AccountRecord | null>(null);
