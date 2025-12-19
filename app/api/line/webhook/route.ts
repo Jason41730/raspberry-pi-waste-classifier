@@ -297,7 +297,8 @@ export async function POST(request: NextRequest) {
             // 不再在 LINE Bot 中生成財務報告，改為引導用戶到網頁版
             const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
               || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-            const planningUrl = `${baseUrl}/planning`;
+            // 「開啟網頁版」按鈕應該指向 LINE Login 端點，讓用戶登入後自動進入服務
+            const webUrl = `${baseUrl}/api/line/login`;
             const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning`;
             
             await client.replyMessage(event.replyToken, {
@@ -311,7 +312,7 @@ export async function POST(request: NextRequest) {
                   {
                     type: 'uri',
                     label: '開啟網頁版',
-                    uri: planningUrl,
+                    uri: webUrl,
                   },
                   {
                     type: 'uri',
@@ -368,7 +369,8 @@ export async function POST(request: NextRequest) {
               // 轉換為按鈕訊息，提供更好的 UX
               const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
                 || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-              const planningUrl = `${baseUrl}/planning`;
+              // 「開啟網頁版」按鈕應該指向 LINE Login 端點，讓用戶登入後自動進入服務
+              const webUrl = `${baseUrl}/api/line/login`;
               const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning`;
               
               await client.replyMessage(event.replyToken, {
@@ -382,7 +384,7 @@ export async function POST(request: NextRequest) {
                     {
                       type: 'uri',
                       label: '開啟網頁版',
-                      uri: planningUrl,
+                      uri: webUrl,
                     },
                     {
                       type: 'uri',
@@ -396,7 +398,8 @@ export async function POST(request: NextRequest) {
               // 設定目標需求（資訊不完整，需要引導到網頁版）
               const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
                 || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-              const goalsUrl = `${baseUrl}/goals`;
+              // 「開啟網頁版」按鈕應該指向 LINE Login 端點，讓用戶登入後自動進入服務
+              const webUrl = `${baseUrl}/api/line/login`;
               
               await client.replyMessage(event.replyToken, {
                 type: 'template',
@@ -409,7 +412,7 @@ export async function POST(request: NextRequest) {
                     {
                       type: 'uri',
                       label: '開啟網頁版',
-                      uri: goalsUrl,
+                      uri: webUrl,
                     },
                   ],
                 },
