@@ -295,10 +295,7 @@ export async function POST(request: NextRequest) {
             });
           } else if (userText === '財務規劃' || userText === '查看圖表' || userText === '生成圖表' || userText === '生成報告' || userText === '規劃報告') {
             // 不再在 LINE Bot 中生成財務報告，改為引導用戶到網頁版
-            const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
-              || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-            // 「開啟網頁版」按鈕應該指向 LINE Login 端點，讓用戶登入後自動進入服務
-            const webUrl = `${baseUrl}/api/line/login`;
+            // 「開啟網頁版」按鈕應該指向 LIFF URL，讓用戶在 LINE 內開啟網頁版
             const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning`;
             
             await client.replyMessage(event.replyToken, {
@@ -312,11 +309,6 @@ export async function POST(request: NextRequest) {
                   {
                     type: 'uri',
                     label: '開啟網頁版',
-                    uri: webUrl,
-                  },
-                  {
-                    type: 'uri',
-                    label: '在 LINE 內查看',
                     uri: liffUrl,
                   },
                 ],
@@ -367,10 +359,7 @@ export async function POST(request: NextRequest) {
             // 檢查是否為財務報告需求（LLM 會在回覆開頭加上「📊 財務規劃：」標記）
             if (replyText.startsWith('📊 財務規劃：') || replyText.startsWith('📊 財務規劃') || replyText.includes('財務報告需要在網頁版') || replyText.includes('網頁版生成')) {
               // 轉換為按鈕訊息，提供更好的 UX
-              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
-                || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-              // 「開啟網頁版」按鈕應該指向 LINE Login 端點，讓用戶登入後自動進入服務
-              const webUrl = `${baseUrl}/api/line/login`;
+              // 「開啟網頁版」按鈕應該指向 LIFF URL，讓用戶在 LINE 內開啟網頁版
               const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning`;
               
               await client.replyMessage(event.replyToken, {
@@ -384,11 +373,6 @@ export async function POST(request: NextRequest) {
                     {
                       type: 'uri',
                       label: '開啟網頁版',
-                      uri: webUrl,
-                    },
-                    {
-                      type: 'uri',
-                      label: '在 LINE 內查看',
                       uri: liffUrl,
                     },
                   ],
