@@ -221,8 +221,25 @@ export async function POST(request: NextRequest) {
               }
             }
           } else if (userText === '查看目標' || userText === '我的目標' || userText === '目標列表') {
-            // 查詢所有財務目標
-            const goals = await getFinancialGoals(userId);
+            // 取得所有相關的 user_id（支援使用者對應）
+            const relatedUserIds = await getRelatedUserIds(userId);
+            
+            // 查詢所有相關使用者的目標
+            const allGoals: any[] = [];
+            for (const uid of relatedUserIds) {
+              const goals = await getFinancialGoals(uid);
+              allGoals.push(...goals);
+            }
+            
+            // 去重並排序（根據建立時間，由新到舊）
+            const goalsMap = new Map();
+            allGoals.forEach(goal => {
+              if (!goalsMap.has(goal.id)) {
+                goalsMap.set(goal.id, goal);
+              }
+            });
+            const goals = Array.from(goalsMap.values())
+              .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
             if (goals.length === 0) {
               await client.replyMessage(event.replyToken, {
@@ -396,8 +413,12 @@ export async function POST(request: NextRequest) {
               });
             }
           } else if (userText === '儲蓄分配' || userText === '分配儲蓄') {
+            // 取得所有相關的 user_id（支援使用者對應）
+            const relatedUserIds = await getRelatedUserIds(userId);
+            
             // 顯示儲蓄分配 Carousel
             try {
+              // 計算所有相關使用者的儲蓄摘要（使用主要 userId）
               const summary = await calculateSavingsSummary(userId);
               
               if (summary.goals.length === 0) {
@@ -409,7 +430,19 @@ export async function POST(request: NextRequest) {
               }
               
               const carousel = createSavingsAllocationCarousel(summary, userId);
-              await client.replyMessage(event.replyToken, carousel);
+              
+              try {
+                await client.replyMessage(event.replyToken, carousel);
+              } catch (carouselError) {
+                console.error('Error sending carousel, falling back to text:', carouselError);
+                // 如果 Carousel 失敗，回退到文字訊息
+                const summaryText = `💰 總儲蓄：NT$ ${summary.totalSavings.toLocaleString()}\n已分配：NT$ ${summary.allocatedSavings.toLocaleString()}\n未分配：NT$ ${summary.unallocatedSavings.toLocaleString()}`;
+                
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: `📊 儲蓄分配狀況：\n\n${summaryText}\n\n點擊下方「開啟網頁版」查看完整分配`,
+                });
+              }
             } catch (error) {
               console.error('Error getting savings allocation:', error);
               await client.replyMessage(event.replyToken, {

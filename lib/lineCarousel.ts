@@ -85,17 +85,12 @@ export function createRecordsCarousel(
       imageUrl: record.imageUrl || undefined,
     });
 
-    // 按鈕動作
+    // 按鈕動作（只保留查看詳情，刪除功能在 LIFF 頁面中）
     const actions = [
       {
         type: 'uri' as const,
         label: '查看詳情',
         uri: `https://liff.line.me/2008670030-uMRMPqNb/records/${recordId}`,
-      },
-      {
-        type: 'postback' as const,
-        label: '刪除',
-        data: `action=delete&type=record&id=${recordId}`,
       },
     ];
 
