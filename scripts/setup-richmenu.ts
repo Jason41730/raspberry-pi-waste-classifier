@@ -147,3 +147,4 @@ async function setupRichMenu() {
 // 執行設定
 setupRichMenu();
 
+

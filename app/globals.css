@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Allura&family=Great+Vibes&family=Playfair+Display:wght@400;500&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -51,6 +53,106 @@ body {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Welcome Screen Styles */
+.welcome-bg {
+  background: radial-gradient(circle at top, rgba(95, 158, 160, 0.6), rgba(13, 16, 35, 0.95)),
+    linear-gradient(135deg, #0f172a, #2d4a4c, #0f172a);
+  background-size: 150% 150%;
+  animation: welcomeGradient 16s ease-in-out infinite;
+}
+
+.handwriting-line {
+  display: inline-flex;
+  align-items: flex-end;
+  font-family: 'Allura', 'Great Vibes', 'Pacifico', cursive;
+  font-size: clamp(72px, 16vw, 300px);
+  letter-spacing: 0.05em;
+  gap: 0.015em;
+}
+
+.handwriting-letter {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.7);
+  --duration: 0.55s;
+}
+
+.handwriting-letter::before,
+.handwriting-letter::after {
+  content: attr(data-letter);
+  position: absolute;
+  inset: 0;
+}
+
+.handwriting-letter::before {
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.9);
+  clip-path: inset(0 100% 0 0);
+  animation: handwritingLetterStroke var(--duration) ease forwards;
+  animation-delay: calc(var(--order) * 0.4s);
+}
+
+.handwriting-letter::after {
+  color: #fff;
+  clip-path: inset(0 100% 0 0);
+  animation: handwritingLetterFill var(--duration) ease forwards;
+  animation-delay: calc(var(--order) * 0.4s + 0.2s);
+}
+
+.welcome-subtitle {
+  font-family: 'Playfair Display', 'Great Vibes', 'Allura', serif;
+  letter-spacing: 0.18em;
+  text-transform: none;
+  font-weight: 500;
+}
+
+.welcome-hint {
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  animation: hintPulse 2.8s ease-in-out infinite;
+}
+
+.welcome-hint--tight {
+  margin-top: 0.15rem;
+}
+
+@keyframes welcomeGradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes handwritingLetterStroke {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes handwritingLetterFill {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes hintPulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-6px);
   }
 }
 
