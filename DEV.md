@@ -1,73 +1,78 @@
 # 開發者指南
 
-快速掌握專案核心架構與開發重點。
+專案技術架構、開發環境設定與開發重點。
 
-## 專案架構概覽
+## 技術棧
+
+- **前端**: Next.js 16 (App Router) + TypeScript + Tailwind CSS
+- **後端**: Next.js API Routes + MongoDB
+- **認證**: NextAuth.js (JWT)
+- **LINE Bot**: LINE Messaging API + LIFF
+- **LLM**: OpenAI API (Function Calling)
+- **圖片**: Cloudinary
+- **部署**: Vercel
+
+## 專案架構
 
 ### 核心架構
 
-- **資料庫**：MongoDB Atlas，統一使用 `accountRecords`、`userMappings`、`financialGoals`、`llmPlans` 等 collections
-- **認證**：NextAuth.js (JWT)，支援 Credentials 和 LINE Login
+- **資料庫**：MongoDB Atlas
+  - Collections: `users`, `userMappings`, `accountRecords`, `financialGoals`, `llmPlans`, `conversations`
+- **認證**：NextAuth.js (JWT)
+  - 支援 Credentials Provider 和 LINE Login
 - **使用者對應**：`userMappings` 實現 LINE ↔ Web 雙向綁定
 - **API**：RESTful API，透過 `getRelatedUserIds` 自動查詢相關記錄
 - **部署**：Vercel，自動部署 Git push
 
-## LINE Bot
+### 目錄結構
 
-- **LINE ID**: `@129sanuz`
-- **Webhook**: `/api/line/webhook`
-- **核心邏輯**: `lib/expenseAgent.ts`
-- **部署**: Vercel
+```
+app/
+  ├── api/              # API Routes
+  │   ├── auth/         # 認證相關
+  │   ├── line/         # LINE Bot webhook
+  │   ├── llm/          # LLM 規劃 API
+  │   └── savings/      # 儲蓄分配 API
+  ├── dashboard/        # 儀表板頁面
+  ├── records/          # 記帳頁面
+  ├── goals/            # 目標頁面
+  ├── planning/         # 財務規劃頁面
+  ├── savings/          # 儲蓄分配頁面
+  └── liff/             # LIFF 頁面
 
-## Prompt 工程
+lib/
+  ├── accountDb.ts      # 記帳資料庫操作
+  ├── goalsDb.ts        # 目標資料庫操作
+  ├── planGenerator.ts  # 財務規劃生成邏輯
+  ├── expenseAgent.ts   # LINE Bot 記帳助理
+  ├── lineCarousel.ts   # LINE Carousel 訊息生成
+  ├── savingsAllocation.ts  # 儲蓄分配邏輯
+  └── mongodb.ts        # MongoDB 連線管理
 
-### 核心檔案
-
-- **LINE Bot Prompt**: `lib/expenseAgent.ts` (System Prompt + 工具描述)
-- **財務規劃 Prompt**: `lib/planGenerator.ts` (System Prompt + 數據處理)
-
-### 調整方式
-
-**LINE Bot Prompt** (`lib/expenseAgent.ts`):
-- System Prompt：約 280-360 行
-- 工具描述：約 23-150 行
-- 設計原則：語意理解優先、上下文記憶、Few-Shot Learning
-
-**財務規劃 Prompt** (`lib/planGenerator.ts`):
-- System Prompt：包含核心原則、任務定義、輸出格式
-- 防護機制：輸入驗證、輸出清理、fallback 機制
-
-詳細指南請參考 [docs/PROMPT_GUIDE.md](./docs/PROMPT_GUIDE.md)
-
-## 對話記憶管理
-
-### 架構
-
-- **儲存**: `lib/conversationDb.ts`
-- **使用**: `lib/expenseAgent.ts` (約 274-282 行)
-
-### 記憶機制
-
-```typescript
-// 載入對話歷史
-const conversationHistory = await getConversationHistory(userId, 10);
-
-// 儲存對話
-await saveConversationMessage(userId, 'user', userText);
-await saveConversationMessage(userId, 'assistant', reply);
+components/
+  ├── layout/           # 布局組件
+  ├── planning/         # 財務規劃組件
+  ├── savings/          # 儲蓄分配組件
+  └── ui/               # UI 組件
 ```
 
-### 設定
+## LINE Bot 架構
 
-- **保留天數**: 7 天 (`MAX_CONVERSATION_AGE_DAYS`)
-- **最大訊息數**: 20 輪 (`MAX_MESSAGES_PER_CONVERSATION`)
-- **載入數量**: 10 條（用於 LLM context）
+### Webhook
+- **路由**: `/api/line/webhook`
+- **處理**: 文字訊息、Postback 事件、Follow 事件
 
-### 容錯機制
+### 核心功能
+- **記帳助理**: `lib/expenseAgent.ts` - 自然語言記帳處理
+- **Carousel 訊息**: `lib/lineCarousel.ts` - 記錄、目標、儲蓄分配 Carousel
+- **財務規劃**: 同步生成報告，回覆 LIFF 按鈕
+- **儲蓄分配**: Carousel 顯示，LIFF 編輯
 
-- MongoDB 連線失敗時，返回空陣列（不中斷流程）
-- 對話歷史儲存失敗時，不影響記帳功能
-- 開發環境會記錄對話歷史載入情況
+### LIFF 整合
+- **LIFF ID**: `2008670030-uMRMPqNb`
+- **路由**:
+  - `/liff/planning?planId=xxx` - 財務規劃報告
+  - `/liff/savings?goalId=xxx` - 儲蓄分配
 
 ## 資料庫架構
 
@@ -76,45 +81,68 @@ await saveConversationMessage(userId, 'assistant', reply);
 - `users`: 使用者基本資料
 - `userMappings`: LINE ↔ Web 使用者對應
 - `accountRecords`: 統一記帳記錄（收入+支出）
-- `conversations`: 對話歷史
 - `financialGoals`: 財務目標
 - `llmPlans`: LLM 生成的規劃
+- `conversations`: LINE Bot 對話歷史
 
-### 統一記帳 API
+### 資料流程
 
-- **檔案**: `lib/accountDb.ts`
-- **支援**: 收入/支出、多來源（web/line/ocr）
-- **格式**: `camelCase`、ISO 日期
-
-## 使用者對應
-
-### 架構
-
-- **檔案**: `lib/userMapping.ts`
-- **策略**: 雙向綁定（LINE ↔ Web）
-- **使用**: API Routes 自動處理
-
-### 對應流程
-
-1. LINE Login → 建立/更新 mapping
-2. Web 登入 → 透過 mapping 查詢相關記錄
-3. LINE Bot → 透過 mapping 同步資料
+```
+LINE Bot / Web 應用
+    ↓
+API Routes
+    ↓
+lib/*.ts (業務邏輯)
+    ↓
+MongoDB
+```
 
 ## API 架構
 
 ### RESTful Endpoints
 
-- `GET /api/records`: 查詢記帳記錄
-- `POST /api/records`: 新增記錄
-- `GET /api/records/[id]`: 取得單筆記錄
-- `PUT /api/records/[id]`: 更新記錄
-- `DELETE /api/records/[id]`: 刪除記錄
+**記帳記錄**:
+- `GET /api/records` - 查詢記錄
+- `POST /api/records` - 新增記錄
+- `GET /api/records/[id]` - 取得單筆記錄
+- `PUT /api/records/[id]` - 更新記錄
+- `DELETE /api/records/[id]` - 刪除記錄
+
+**財務目標**:
+- `GET /api/goals` - 查詢目標
+- `POST /api/goals` - 新增目標
+- `PUT /api/goals/[id]` - 更新目標
+- `DELETE /api/goals/[id]` - 刪除目標
+
+**財務規劃**:
+- `POST /api/llm/plan` - 生成規劃
+- `GET /api/llm/plan` - 取得最新規劃
+- `GET /api/llm/plan/[planId]` - 取得特定規劃
+
+**儲蓄分配**:
+- `GET /api/savings/summary` - 取得儲蓄摘要
+- `POST /api/savings/allocate` - 分配儲蓄
+- `POST /api/savings/adjust` - 調整分配
+- `POST /api/savings/unallocate` - 取消分配
 
 ### 認證
 
 - **Session**: NextAuth.js (JWT)
 - **檔案**: `app/api/auth/[...nextauth]/route.ts`
 - **策略**: Credentials Provider + LINE Login
+
+## Prompt 工程
+
+### 核心檔案
+
+- **LINE Bot Prompt**: `lib/expenseAgent.ts`
+  - System Prompt：語意理解、上下文記憶
+  - 工具描述：記帳、查詢功能
+- **財務規劃 Prompt**: `lib/planGenerator.ts`
+  - System Prompt：財務分析、建議生成
+  - 防護機制：輸入驗證、輸出清理、fallback
+
+詳細指南請參考 [docs/PROMPT_GUIDE.md](./docs/PROMPT_GUIDE.md)
 
 ## 開發工具
 
@@ -125,59 +153,45 @@ npm run test:watch # 監聽模式
 npm run test:ui    # UI 模式
 ```
 
-### 檢查工具
+### 開發
 ```bash
-npm run check-params  # 檢查 Next.js 16 params Promise 處理
+npm run dev       # 開發伺服器
+npm run build     # 建置專案
+npm run lint      # 程式碼檢查
 ```
 
-### 技術指南
-- **Next.js 16 Params**: `docs/NEXTJS16_PARAMS_GUIDE.md`
-- **數據獲取架構**: `docs/DATA_FETCHING_ARCHITECTURE.md`
-- **Prompt 工程**: `docs/PROMPT_GUIDE.md`
-
 ## 環境變數
-
-詳細設定請參考 `VERCEL_ENV.example.txt`。
 
 **關鍵變數**:
 - `MONGODB_URI`: MongoDB 連線字串
 - `OPENAI_API_KEY`: OpenAI API 金鑰
-- `LINE_MSG_*`: LINE Messaging API
-- `LINE_LOGIN_*`: LINE Login API
+- `LINE_MSG_CHANNEL_ACCESS_TOKEN`: LINE Messaging API Token
+- `LINE_MSG_CHANNEL_SECRET`: LINE Messaging API Secret
+- `LINE_LOGIN_CLIENT_ID`: LINE Login Client ID
+- `LINE_LOGIN_CLIENT_SECRET`: LINE Login Client Secret
 - `NEXTAUTH_SECRET`: NextAuth 密鑰
+- `NEXT_PUBLIC_BASE_URL`: 應用程式基礎 URL
 
-## 除錯
+詳細設定請參考 `VERCEL_ENV.example.txt`
 
-### 對話歷史
+## 技術文檔
 
-開發環境會自動記錄對話歷史載入情況：
-```
-[對話歷史] 載入了 2 條歷史訊息：
-  1. [user] 晚餐150
-  2. [assistant] 請問是今天的晚餐嗎？類別是飲食對吧？
-```
-
-### MongoDB 連線
-
-檢查 Vercel Logs，確認連線狀態。
-
-### LLM 回應
-
-檢查 `lib/expenseAgent.ts` 中的 console.log（開發環境）。
+- [Prompt 設計指南](./docs/PROMPT_GUIDE.md) - LLM Prompt 設計原則
+- [LINE Bot 功能指南](./docs/LINE_BOT_GUIDE.md) - LINE Bot 功能說明
+- [資料獲取架構](./docs/DATA_FETCHING_ARCHITECTURE.md) - 資料獲取策略
+- [Next.js 16 Params 指南](./docs/NEXTJS16_PARAMS_GUIDE.md) - 動態路由參數處理
+- [財務規劃資料持久化](./docs/PLAN_DATA_PERSISTENCE.md) - 資料保存邏輯
 
 ## 常見問題
 
 **Q: LINE Bot 沒有記憶？**
-- 檢查 MongoDB 連線是否正常（Vercel Logs）
+- 檢查 MongoDB 連線（Vercel Logs）
 - 確認 `conversationDb.ts` 的錯誤處理
-- 查看 Vercel Logs 的對話歷史載入情況
 
 **Q: Prompt 調整沒效果？**
 - 確認已重新部署（Vercel）
-- 檢查 System Prompt 和工具描述的格式
-- 查看 LLM 回應日誌
+- 檢查 System Prompt 格式
 
 **Q: 資料不同步？**
 - 檢查 `userMapping.ts` 的對應關係
 - 確認 API 使用 `getRelatedUserIds` 查詢
-

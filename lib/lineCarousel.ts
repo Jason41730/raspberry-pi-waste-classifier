@@ -170,4 +170,85 @@ export function createGoalsCarousel(
   };
 }
 
+/**
+ * 建立儲蓄分配的 Carousel 訊息
+ * 
+ * @param summary - 儲蓄摘要
+ * @param userId - 使用者 ID（用於生成 URI）
+ * @returns LINE Carousel 模板訊息
+ */
+export function createSavingsAllocationCarousel(
+  summary: {
+    totalSavings: number;
+    allocatedSavings: number;
+    unallocatedSavings: number;
+    goals: Array<{
+      id: string;
+      goalName: string;
+      allocatedAmount: number;
+      targetAmount: number;
+      progress: number;
+    }>;
+  },
+  userId: string
+): any {
+  const baseUrl = getBaseUrl();
+  const columns = [];
+  
+  // 第一張卡片：總儲蓄池
+  const allocationRate = summary.totalSavings > 0 
+    ? Math.round((summary.allocatedSavings / summary.totalSavings) * 100) 
+    : 0;
+  
+  columns.push({
+    thumbnailImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=600&fit=crop',
+    title: '💰 總儲蓄池',
+    text: `總儲蓄：NT$ ${summary.totalSavings.toLocaleString()}\n已分配：NT$ ${summary.allocatedSavings.toLocaleString()} (${allocationRate}%)\n未分配：NT$ ${summary.unallocatedSavings.toLocaleString()}`,
+    actions: [
+      {
+        type: 'uri' as const,
+        label: '查看詳情',
+        uri: `${baseUrl}/savings`,
+      },
+      {
+        type: 'uri' as const,
+        label: '編輯分配',
+        uri: `https://liff.line.me/2008670030-uMRMPqNb/savings`,
+      },
+    ],
+  });
+  
+  // 每個目標一張卡片（最多 9 張，因為第一張是總儲蓄池）
+  const limitedGoals = summary.goals.slice(0, 9);
+  limitedGoals.forEach(goal => {
+    const progress = Math.round(goal.progress);
+    columns.push({
+      thumbnailImageUrl: getGoalImageUrl({ progress, goalName: goal.goalName }),
+      title: goal.goalName,
+      text: `進度：${progress}%\n已分配：NT$ ${goal.allocatedAmount.toLocaleString()}\n目標：NT$ ${goal.targetAmount.toLocaleString()}`,
+      actions: [
+        {
+          type: 'uri' as const,
+          label: '查看詳情',
+          uri: `${baseUrl}/goals/${goal.id}`,
+        },
+        {
+          type: 'uri' as const,
+          label: '編輯分配',
+          uri: `https://liff.line.me/2008670030-uMRMPqNb/savings?goalId=${goal.id}`,
+        },
+      ],
+    });
+  });
+  
+  return {
+    type: 'template',
+    altText: `儲蓄分配狀況（共 ${summary.goals.length} 個目標）`,
+    template: {
+      type: 'carousel',
+      columns: columns,
+    },
+  };
+}
+
 

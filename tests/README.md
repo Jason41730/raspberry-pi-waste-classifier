@@ -35,6 +35,13 @@ npm run test:ui
 
 ### 詳細功能測試
 - `lineCarousel.test.ts` - LINE Bot Carousel 功能測試（✅ 可執行）
+  - 記帳記錄 Carousel
+  - 財務目標 Carousel
+  - **儲蓄分配 Carousel**（新增）
+- `lineBotPlanning.test.ts` - LINE Bot 財務規劃功能測試（✅ 可執行）
+  - 財務規劃觸發指令識別
+  - LIFF URL 生成
+  - 錯誤處理邏輯
 - `notionReport.test.ts` - Notion 風格報告功能測試（✅ 可執行）
 - `webhook.test.ts` - LINE Webhook 功能測試（✅ 可執行）
 - `userMapping.test.ts` - 使用者對應測試（✅ 可執行，格式驗證）
@@ -48,11 +55,13 @@ npm run test:ui
 
 ### ✅ 可執行測試（不需要外部依賴）
 - `MAIN_FEATURES.test.ts` - 主要功能測試，涵蓋所有核心功能
-- `lineCarousel.test.ts` - Carousel 訊息生成測試
+- `lineCarousel.test.ts` - Carousel 訊息生成測試（包含儲蓄分配 Carousel）
+- `lineBotPlanning.test.ts` - LINE Bot 財務規劃功能測試（新增）
 - `notionReport.test.ts` - 螢光筆效果和關鍵點提取測試
 - `webhook.test.ts` - Webhook 事件處理測試
 - `userMapping.test.ts` - 用戶 ID 格式驗證測試
 - `admin.test.ts` - 管理員權限測試
+- `savingsAllocation.test.ts` - 儲蓄分配邏輯測試
 
 ### ⚠️ 需要改進的測試
 - `api.test.ts` - 需要 session mock 或測試資料庫

@@ -5,7 +5,9 @@ import { getWebUserIdFromLine } from '@/lib/userMapping';
 import { getAccountRecords } from '@/lib/accountDb';
 import { getFinancialGoals } from '@/lib/goalsDb';
 import { deleteAccountRecord } from '@/lib/accountDb';
-import { createRecordsCarousel, createGoalsCarousel } from '@/lib/lineCarousel';
+import { createRecordsCarousel, createGoalsCarousel, createSavingsAllocationCarousel } from '@/lib/lineCarousel';
+import { generateFinancialPlan } from '@/lib/planGenerator';
+import { calculateSavingsSummary } from '@/lib/savingsAllocation';
 import crypto from 'crypto';
 
 // LINE Bot 設定 (Messaging API)
@@ -263,35 +265,132 @@ export async function POST(request: NextRequest) {
               text: replyText,
             });
           } else if (userText === '財務規劃' || userText === '生成報告' || userText === '規劃報告') {
-            const replyText = `📊 財務規劃功能
+            // 同步生成財務規劃報告
+            try {
+              // 取得記帳記錄（最近 90 天）
+              const endDate = new Date();
+              const startDate = new Date();
+              startDate.setDate(startDate.getDate() - 90);
+              const records = await getAccountRecords(userId, {
+                startDate: startDate.toISOString().split('T')[0],
+                endDate: endDate.toISOString().split('T')[0],
+                limit: 1000,
+              });
 
-正在為您生成財務規劃報告...
-請稍候，報告生成後會通知您。
+              // 取得財務目標
+              const goals = await getFinancialGoals(userId);
+              
+              if (goals.length === 0) {
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: '🎯 尚未設定財務目標，請先建立財務目標後再生成規劃報告',
+                });
+                return;
+              }
 
-或點擊下方「開啟網頁版」在網頁上查看完整報告：
-• 查看詳細的財務分析
-• 獲得個人化建議
-• 追蹤目標達成進度`;
+              // 生成規劃（同步，必須在 30 秒內完成）
+              // 注意：generateFinancialPlan 不會自動保存，需要手動保存
+              const plan = await generateFinancialPlan(userId, records, goals);
 
-            await client.replyMessage(event.replyToken, {
-              type: 'text',
-              text: replyText,
-            });
+              // 保存到資料庫
+              const { getDb, COLLECTIONS } = await import('@/lib/mongodb');
+              const db = await getDb();
+              const plansCollection = db.collection(COLLECTIONS.LLM_PLANS);
+              
+              const planDoc = {
+                userId: plan.userId,
+                planSummary: plan.planSummary,
+                planDetail: plan.planDetail,
+                assumptions: plan.assumptions,
+                achievedGoals: plan.achievedGoals || [],
+                createdAt: plan.createdAt,
+              };
+
+              const result = await plansCollection.insertOne(planDoc);
+              const planId = result.insertedId.toString();
+
+              // 格式化摘要（只顯示關鍵資訊）
+              const summary = plan.planSummary.slice(0, 200); // LINE 按鈕文字限制
+              
+              // 生成 LIFF URL
+              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com';
+              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
+
+              // 回覆文字摘要 + LIFF 按鈕
+              await client.replyMessage(event.replyToken, {
+                type: 'template',
+                altText: '財務規劃報告',
+                template: {
+                  type: 'buttons',
+                  title: '📊 財務規劃報告已生成',
+                  text: summary,
+                  actions: [
+                    {
+                      type: 'uri',
+                      label: '查看完整報告',
+                      uri: liffUrl,
+                    },
+                    {
+                      type: 'uri',
+                      label: '開啟網頁版',
+                      uri: `${baseUrl}/planning`,
+                    },
+                  ],
+                },
+              });
+            } catch (error) {
+              console.error('Error generating financial plan:', error);
+              
+              // 錯誤處理
+              let errorMessage = '報告生成失敗，請稍後再試';
+              if (error instanceof Error) {
+                if (error.message.includes('記帳記錄不足')) {
+                  errorMessage = '記帳記錄不足，請先記錄一些收支後再生成規劃';
+                } else if (error.message.includes('尚未設定財務目標')) {
+                  errorMessage = '尚未設定財務目標，請先建立財務目標';
+                } else if (error.message.includes('超時') || error.message.includes('timeout')) {
+                  errorMessage = '報告生成超時，請稍後再試或點擊下方按鈕在網頁版查看';
+                }
+              }
+
+              await client.replyMessage(event.replyToken, {
+                type: 'template',
+                altText: '財務規劃錯誤',
+                template: {
+                  type: 'buttons',
+                  text: errorMessage,
+                  actions: [
+                    {
+                      type: 'uri',
+                      label: '開啟網頁版',
+                      uri: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://your-domain.com'}/planning`,
+                    },
+                  ],
+                },
+              });
+            }
           } else if (userText === '儲蓄分配' || userText === '分配儲蓄') {
-            const replyText = `💰 儲蓄分配功能
-
-管理您的總儲蓄池並分配給不同目標。
-
-點擊下方「開啟網頁版」進入儲蓄分配頁面：
-• 查看總儲蓄池
-• 分配儲蓄給目標
-• 調整分配金額
-• 追蹤分配進度`;
-
-            await client.replyMessage(event.replyToken, {
-              type: 'text',
-              text: replyText,
-            });
+            // 顯示儲蓄分配 Carousel
+            try {
+              const summary = await calculateSavingsSummary(userId);
+              
+              if (summary.goals.length === 0) {
+                await client.replyMessage(event.replyToken, {
+                  type: 'text',
+                  text: '🎯 尚未設定財務目標，請先建立財務目標後再進行儲蓄分配',
+                });
+                return;
+              }
+              
+              const carousel = createSavingsAllocationCarousel(summary, userId);
+              await client.replyMessage(event.replyToken, carousel);
+            } catch (error) {
+              console.error('Error getting savings allocation:', error);
+              await client.replyMessage(event.replyToken, {
+                type: 'text',
+                text: '載入儲蓄分配資訊失敗，請稍後再試',
+              });
+            }
           } else {
             // 其他訊息使用 expense agent 處理
             const replyText = await chat(userText, lineUserId);
