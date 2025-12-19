@@ -52,13 +52,9 @@ function RecordDetailContent() {
 
         await liff.init({ liffId: '2008670030-uMRMPqNb' });
         
-        if (liff.isLoggedIn()) {
-          setLiffInitialized(true);
-          loadRecord();
-        } else {
-          // 如果未登入，導向登入
-          liff.login();
-        }
+        // 直接初始化，不需要 LINE Login（用戶已在 LINE 環境中）
+        setLiffInitialized(true);
+        loadRecord();
       } catch (error) {
         console.error('LIFF initialization error:', error);
         setError('無法初始化 LINE 應用程式，請稍後再試');
