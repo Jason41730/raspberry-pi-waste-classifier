@@ -5,7 +5,7 @@ import { getWebUserIdFromLine, getRelatedUserIds } from '@/lib/userMapping';
 import { getAccountRecords } from '@/lib/accountDb';
 import { getFinancialGoals } from '@/lib/goalsDb';
 import { deleteAccountRecord } from '@/lib/accountDb';
-import { createRecordsCarousel, createGoalsCarousel, createSavingsAllocationCarousel } from '@/lib/lineCarousel';
+import { createRecordsCarousel, createGoalsCarousel, createSavingsAllocationCarousel, createPlanningCarousel } from '@/lib/lineCarousel';
 import { generateFinancialPlan } from '@/lib/planGenerator';
 import { calculateSavingsSummary } from '@/lib/savingsAllocation';
 import crypto from 'crypto';
@@ -350,36 +350,38 @@ export async function POST(request: NextRequest) {
               const result = await plansCollection.insertOne(planDoc);
               const planId = result.insertedId.toString();
 
-              // 格式化摘要（只顯示關鍵資訊）
-              const summary = plan.planSummary.slice(0, 200); // LINE 按鈕文字限制
+              // 建立 Carousel 訊息
+              const carousel = createPlanningCarousel(plan, planId);
               
-              // 生成 LIFF URL
-              const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
-                || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
-              const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
-
-              // 回覆文字摘要 + LIFF 按鈕
-              await client.replyMessage(event.replyToken, {
-                type: 'template',
-                altText: '財務規劃報告',
-                template: {
-                  type: 'buttons',
-                  title: '📊 財務規劃報告已生成',
-                  text: summary,
-                  actions: [
-                    {
-                      type: 'uri',
-                      label: '查看完整報告',
-                      uri: liffUrl,
-                    },
-                    {
-                      type: 'uri',
-                      label: '開啟網頁版',
-                      uri: `${baseUrl}/planning`,
-                    },
-                  ],
-                },
-              });
+              try {
+                await client.replyMessage(event.replyToken, carousel);
+              } catch (carouselError) {
+                console.error('Error sending carousel, falling back to text:', carouselError);
+                // 如果 Carousel 失敗，回退到文字訊息
+                const assumptions = plan.assumptions || {};
+                const weeklySpending = assumptions.weeklySpending || 0;
+                const savingsRate = assumptions.savingsRate || 0;
+                const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
+                
+                const fallbackText = `📊 財務規劃報告已生成\n\n每週支出：NT$ ${Math.round(weeklySpending).toLocaleString()}\n儲蓄率：${savingsRate.toFixed(1)}%\n\n點擊下方按鈕查看完整報告`;
+                
+                await client.replyMessage(event.replyToken, {
+                  type: 'template',
+                  altText: '財務規劃報告',
+                  template: {
+                    type: 'buttons',
+                    title: '📊 財務規劃報告已生成',
+                    text: fallbackText,
+                    actions: [
+                      {
+                        type: 'uri',
+                        label: '查看完整報告',
+                        uri: liffUrl,
+                      },
+                    ],
+                  },
+                });
+              }
             } catch (error) {
               console.error('Error generating financial plan:', error);
               

@@ -5,7 +5,7 @@
  */
 
 import type { AccountRecord } from './accountDb';
-import type { FinancialGoal } from '@/types';
+import type { FinancialGoal, LLMPlan } from '@/types';
 import { getRecordImageUrl, getGoalImageUrl } from './lineCarouselImages';
 
 /**
@@ -243,6 +243,112 @@ export function createSavingsAllocationCarousel(
     template: {
       type: 'carousel',
       columns: columns,
+    },
+  };
+}
+
+/**
+ * 建立財務規劃報告的 Carousel 訊息
+ * 
+ * @param plan - 財務規劃報告
+ * @param planId - 規劃報告 ID（用於生成 LIFF URL）
+ * @returns LINE Carousel 模板訊息
+ */
+export function createPlanningCarousel(
+  plan: LLMPlan,
+  planId: string
+): any {
+  const liffUrl = `https://liff.line.me/2008670030-uMRMPqNb/planning?planId=${planId}`;
+  const columns = [];
+  
+  const assumptions = plan.assumptions || {};
+  const weeklySpending = assumptions.weeklySpending || 0;
+  const savingsRate = assumptions.savingsRate || 0;
+  const behaviorAdjustments = assumptions.behaviorAdjustments || [];
+  
+  // 第一張卡片：總覽摘要
+  columns.push({
+    thumbnailImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=600&fit=crop',
+    title: '📊 財務總覽',
+    text: `每週支出：NT$ ${Math.round(weeklySpending).toLocaleString()}\n儲蓄率：${savingsRate.toFixed(1)}%\n\n點擊查看完整報告`,
+    actions: [
+      {
+        type: 'uri' as const,
+        label: '查看完整報告',
+        uri: liffUrl,
+      },
+    ],
+  });
+  
+  // 第二張卡片：已達成目標（如果有）
+  if (plan.achievedGoals && plan.achievedGoals.length > 0) {
+    const achievedText = plan.achievedGoals
+      .slice(0, 3)
+      .map(g => `✅ ${g.goalName}`)
+      .join('\n');
+    
+    columns.push({
+      thumbnailImageUrl: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&h=600&fit=crop',
+      title: '🎯 已達成目標',
+      text: achievedText + (plan.achievedGoals.length > 3 ? `\n...還有 ${plan.achievedGoals.length - 3} 個` : ''),
+      actions: [
+        {
+          type: 'uri' as const,
+          label: '查看完整報告',
+          uri: liffUrl,
+        },
+      ],
+    });
+  }
+  
+  // 第三張卡片：行為調整建議（如果有）
+  if (behaviorAdjustments.length > 0) {
+    const topAdjustment = behaviorAdjustments[0];
+    const adjustmentText = `💡 ${topAdjustment.behavior}\n每週可節省：NT$ ${Math.round(topAdjustment.reduction).toLocaleString()}\n可提前：${Math.round(topAdjustment.daysSaved)} 天`;
+    
+    columns.push({
+      thumbnailImageUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=600&fit=crop',
+      title: '💡 調整建議',
+      text: adjustmentText + (behaviorAdjustments.length > 1 ? `\n\n還有 ${behaviorAdjustments.length - 1} 個建議` : ''),
+      actions: [
+        {
+          type: 'uri' as const,
+          label: '查看完整報告',
+          uri: liffUrl,
+        },
+      ],
+    });
+  }
+  
+  // 第四張卡片：摘要文字（從 planSummary 提取關鍵資訊）
+  // 提取前 120 字元作為摘要
+  const summaryText = plan.planSummary.slice(0, 120);
+  const truncatedSummary = summaryText.length < plan.planSummary.length 
+    ? summaryText + '...' 
+    : summaryText;
+  
+  columns.push({
+    thumbnailImageUrl: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=600&fit=crop',
+    title: '📝 規劃摘要',
+    text: truncatedSummary,
+    actions: [
+      {
+        type: 'uri' as const,
+        label: '查看完整報告',
+        uri: liffUrl,
+      },
+    ],
+  });
+  
+  // 確保不超過 10 張卡片（LINE Carousel 限制）
+  const limitedColumns = columns.slice(0, 10);
+  
+  return {
+    type: 'template',
+    altText: '財務規劃報告',
+    template: {
+      type: 'carousel',
+      columns: limitedColumns,
     },
   };
 }
