@@ -12,6 +12,7 @@ def get_conn():
 def init_db():
     conn = get_conn()
     c = conn.cursor()
+
     c.execute("""
     CREATE TABLE IF NOT EXISTS expenses (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,8 +23,19 @@ def init_db():
         ts TEXT NOT NULL
     )
     """)
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS pending_expense (
+        user_id TEXT PRIMARY KEY,
+        category TEXT,
+        note TEXT,
+        ts TEXT
+    )
+    """)
+
     conn.commit()
     conn.close()
+
 
 def add_expense(
     user_id: str,
@@ -179,9 +191,70 @@ def print_all_expenses(user_id: str):
 
 
 
+def set_pending_expense(user_id: str, category: str = None, note: str = "", ts: str = None):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("""
+    INSERT INTO pending_expense (user_id, category, note, ts)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+        category=excluded.category,
+        note=excluded.note,
+        ts=excluded.ts
+    """, (user_id, category, note, ts))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+def get_pending_expense(user_id: str):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("SELECT user_id, category, note, ts FROM pending_expense WHERE user_id=?", (user_id,))
+    row = c.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def clear_pending_expense(user_id: str):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("DELETE FROM pending_expense WHERE user_id=?", (user_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
 
 
 
+
+def set_pending_expense(user_id: str, category: str = None, note: str = "", ts: str = None):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("""
+    INSERT INTO pending_expense (user_id, category, note, ts)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+        category=excluded.category,
+        note=excluded.note,
+        ts=excluded.ts
+    """, (user_id, category, note, ts))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+def get_pending_expense(user_id: str):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("SELECT user_id, category, note, ts FROM pending_expense WHERE user_id=?", (user_id,))
+    row = c.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def clear_pending_expense(user_id: str):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("DELETE FROM pending_expense WHERE user_id=?", (user_id,))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
 
 
 

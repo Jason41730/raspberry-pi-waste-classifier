@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { LogOut, User, Settings, Moon, Sun, ChevronDown, Menu } from "lucide-react";
+import { LogOut, User, Settings, Moon, Sun, ChevronDown, Menu, Shield } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
@@ -125,6 +125,14 @@ export default function Header() {
                   >
                     <Settings className="w-4 h-4 mr-3" />
                     設定
+                  </Link>
+                  <Link
+                    href="/privacy"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="flex items-center px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-planova-cadetBlue/10 hover:text-planova-cadetBlue dark:hover:text-planova-cadetBlueLight transition-colors"
+                  >
+                    <Shield className="w-4 h-4 mr-3" />
+                    隱私權政策
                   </Link>
                   <button
                     onClick={handleLogout}

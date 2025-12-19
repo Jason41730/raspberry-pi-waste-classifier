@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
   try {
     // 獲取網頁版 URL（從環境變數或請求參數）
     const body = await request.json().catch(() => ({}));
+    // 直接使用服務網址，與其他「開啟網頁版」按鈕一致
     const webUrl = body.webUrl || process.env.NEXT_PUBLIC_BASE_URL || 'https://planova-smart-financial-planner.vercel.app';
     
     // 檢查是否有上傳圖片 URL
