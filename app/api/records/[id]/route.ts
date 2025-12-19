@@ -15,6 +15,7 @@ import {
 } from '@/lib/accountDb';
 import { auth } from '@/lib/auth';
 import { getWebUserIdFromLine, getRelatedUserIds } from '@/lib/userMapping';
+import { getDb, COLLECTIONS } from '@/lib/mongodb';
 
 /**
  * 取得當前使用者 ID（從 NextAuth session 或 LIFF LINE user ID）
@@ -64,7 +65,6 @@ export async function GET(
     
     // 查詢所有相關使用者的記錄
     const db = await getDb();
-    const { COLLECTIONS } = await import('@/lib/mongodb');
     const collection = db.collection(COLLECTIONS.ACCOUNT_RECORDS);
     const { ObjectId } = await import('mongodb');
     
@@ -84,7 +84,7 @@ export async function GET(
     const { fromMongoDB } = await import('@/lib/accountDb');
     const accountRecord = fromMongoDB(record);
 
-    return NextResponse.json(record);
+    return NextResponse.json(accountRecord);
   } catch (error) {
     console.error('Error fetching record:', error);
     return NextResponse.json(
