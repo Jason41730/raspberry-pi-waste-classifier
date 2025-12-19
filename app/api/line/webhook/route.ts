@@ -293,7 +293,7 @@ export async function POST(request: NextRequest) {
               type: 'text',
               text: replyText,
             });
-          } else if (userText === '財務規劃' || userText === '查看圖表' || userText === '生成報告' || userText === '規劃報告') {
+          } else if (userText === '財務規劃' || userText === '查看圖表' || userText === '生成圖表' || userText === '生成報告' || userText === '規劃報告') {
             // 不再在 LINE Bot 中生成財務報告，改為引導用戶到網頁版
             const baseUrl = process.env.NEXT_PUBLIC_BASE_URL 
               || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://planova-smart-financial-planner.vercel.app');
@@ -302,10 +302,10 @@ export async function POST(request: NextRequest) {
             
             await client.replyMessage(event.replyToken, {
               type: 'template',
-              altText: '財務規劃',
+              altText: '生成圖表',
               template: {
                 type: 'buttons',
-                title: '📊 財務規劃',
+                title: '📊 生成圖表',
                 text: '財務規劃報告需要在網頁版生成，點擊下方按鈕前往：',
                 actions: [
                   {
@@ -373,10 +373,10 @@ export async function POST(request: NextRequest) {
               
               await client.replyMessage(event.replyToken, {
                 type: 'template',
-                altText: '財務規劃',
+                altText: '生成圖表',
                 template: {
                   type: 'buttons',
-                  title: '📊 財務規劃',
+                  title: '📊 生成圖表',
                   text: '財務規劃報告需要在網頁版生成，可以為您提供完整的財務分析和圖表視覺化。',
                   actions: [
                     {
