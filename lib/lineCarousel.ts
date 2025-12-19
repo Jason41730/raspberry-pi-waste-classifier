@@ -149,17 +149,12 @@ export function createGoalsCarousel(
       goalName: goal.goalName,
     });
 
-    // 按鈕動作
+    // 按鈕動作（使用 LIFF URL，導向儲蓄分配頁面顯示目標詳情）
     const actions = [
       {
         type: 'uri' as const,
         label: '查看詳情',
-        uri: `${baseUrl}/goals/${goalId}`,
-      },
-      {
-        type: 'uri' as const,
-        label: '編輯目標',
-        uri: `${baseUrl}/goals?edit=${goalId}`,
+        uri: `https://liff.line.me/2008670030-uMRMPqNb/savings?goalId=${goalId}`,
       },
     ];
 
@@ -219,11 +214,6 @@ export function createSavingsAllocationCarousel(
       {
         type: 'uri' as const,
         label: '查看詳情',
-        uri: `${baseUrl}/savings`,
-      },
-      {
-        type: 'uri' as const,
-        label: '編輯分配',
         uri: `https://liff.line.me/2008670030-uMRMPqNb/savings`,
       },
     ],
@@ -241,11 +231,6 @@ export function createSavingsAllocationCarousel(
         {
           type: 'uri' as const,
           label: '查看詳情',
-          uri: `${baseUrl}/goals/${goal.id}`,
-        },
-        {
-          type: 'uri' as const,
-          label: '編輯分配',
           uri: `https://liff.line.me/2008670030-uMRMPqNb/savings?goalId=${goal.id}`,
         },
       ],
