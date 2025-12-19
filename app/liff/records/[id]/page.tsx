@@ -16,7 +16,9 @@ import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
 import type { AccountRecord } from "@/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { ArrowLeft, Trash2, Loader2 } from "lucide-react";
+import { ArrowLeft, Trash2, Loader2, Edit } from "lucide-react";
+import Input from "@/components/ui/Input";
+import Modal from "@/components/ui/Modal";
 
 function RecordDetailContent() {
   const params = useParams();
@@ -25,7 +27,18 @@ function RecordDetailContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [editForm, setEditForm] = useState({
+    amount: '',
+    category: '',
+    description: '',
+    date: '',
+  });
   const [liffInitialized, setLiffInitialized] = useState(false);
+  
+  const expenseCategories = ['飲食', '交通', '購物', '娛樂', '醫療', '教育', '其他'];
+  const incomeCategories = ['薪資', '獎金', '投資', '兼職', '禮金', '其他收入'];
 
   const recordId = params.id as string;
 
@@ -68,6 +81,24 @@ function RecordDetailContent() {
       if (response.ok) {
         const data = await response.json();
         setRecord(data);
+        // 初始化編輯表單
+        // 處理 date：轉換為 YYYY-MM-DD 格式
+        let dateStr = '';
+        if (data.date) {
+          if (typeof data.date === 'string') {
+            dateStr = data.date.split('T')[0];
+          } else if (data.date instanceof Date) {
+            dateStr = data.date.toISOString().split('T')[0];
+          } else {
+            dateStr = String(data.date);
+          }
+        }
+        setEditForm({
+          amount: data.amount.toString(),
+          category: data.category || '',
+          description: data.description || '',
+          date: dateStr,
+        });
       } else if (response.status === 404) {
         setError('找不到此記帳記錄');
       } else {
@@ -80,6 +111,72 @@ function RecordDetailContent() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleEdit = () => {
+    if (record) {
+      setIsEditing(true);
+    }
+  };
+
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+      setError(null);
+
+      const response = await fetch(`/api/records/${recordId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          amount: parseFloat(editForm.amount),
+          category: editForm.category,
+          description: editForm.description,
+          date: editForm.date,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setRecord(data);
+        setIsEditing(false);
+        alert('記錄已更新');
+      } else {
+        const data = await response.json().catch(() => ({ error: '更新失敗' }));
+        setError(data.error || '更新失敗');
+      }
+    } catch (err) {
+      console.error('Error updating record:', err);
+      setError('更新記錄時發生錯誤，請稍後再試');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    if (record) {
+      // 處理 date：轉換為 YYYY-MM-DD 格式
+      let dateStr = '';
+      if (record.date) {
+        const dateValue = record.date as string | Date;
+        if (typeof dateValue === 'string') {
+          dateStr = dateValue.split('T')[0];
+        } else if (dateValue instanceof Date) {
+          dateStr = dateValue.toISOString().split('T')[0];
+        } else {
+          dateStr = String(dateValue);
+        }
+      }
+      setEditForm({
+        amount: record.amount.toString(),
+        category: record.category || '',
+        description: record.description || '',
+        date: dateStr,
+      });
+    }
+    setIsEditing(false);
   };
 
   const handleDelete = async () => {
@@ -197,20 +294,32 @@ function RecordDetailContent() {
               <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                 記帳記錄詳情
               </h1>
-              <Button
-                onClick={handleDelete}
-                variant="outline"
-                size="sm"
-                className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-                disabled={isDeleting}
-              >
-                {isDeleting ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Trash2 className="w-4 h-4 mr-2" />
+              <div className="flex items-center space-x-2">
+                {!isEditing && (
+                  <Button
+                    onClick={handleEdit}
+                    variant="outline"
+                    size="sm"
+                  >
+                    <Edit className="w-4 h-4 mr-2" />
+                    編輯
+                  </Button>
                 )}
-                刪除
-              </Button>
+                <Button
+                  onClick={handleDelete}
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                  disabled={isDeleting || isEditing}
+                >
+                  {isDeleting ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4 mr-2" />
+                  )}
+                  刪除
+                </Button>
+              </div>
             </div>
 
             {/* 記錄資訊 */}
@@ -251,7 +360,7 @@ function RecordDetailContent() {
                   日期
                 </label>
                 <p className="mt-1 text-lg text-gray-900 dark:text-gray-100">
-                  {formatDate(record.date)}
+                  {formatDate(record.date instanceof Date ? record.date : new Date(record.date))}
                 </p>
               </div>
 

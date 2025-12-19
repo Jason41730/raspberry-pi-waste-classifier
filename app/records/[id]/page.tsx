@@ -23,6 +23,21 @@ function RecordDetailContent() {
 
   const recordId = params.id as string;
 
+  // 檢測是否在 LIFF 環境中
+  useEffect(() => {
+    // 檢查 URL 是否包含 liff.line.me 或 referrer
+    const isLIFF = typeof window !== 'undefined' && (
+      window.location.href.includes('liff.line.me') ||
+      document.referrer.includes('liff.line.me')
+    );
+    
+    if (isLIFF) {
+      // 如果是 LIFF，重定向到 LIFF 專用頁面
+      router.replace(`/liff/records/${recordId}` + window.location.search);
+      return;
+    }
+  }, [router, recordId]);
+
   useEffect(() => {
     if (session?.user?.id && recordId) {
       loadRecord();
