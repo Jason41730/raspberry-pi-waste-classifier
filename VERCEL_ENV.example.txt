@@ -70,6 +70,13 @@ NEXTAUTH_SECRET=your-local-secret-key-change-this
 # 產生方式：openssl rand -base64 32
 
 # ============================================
+# 實驗性功能（選填）
+# ============================================
+# OCR v2 圖片識別功能（實驗性）
+# 設定為 1 啟用，0 或未設定則停用
+# EXPERIMENTAL_OCR=1
+
+# ============================================
 # 管理後台（選填，僅用於除錯）
 # ============================================
 # 管理員 LINE User ID 列表（以逗號分隔）
@@ -114,5 +121,6 @@ ADMIN_USER_IDS=
 # OPENAI_API_KEY=sk-...
 # NEXTAUTH_URL=https://your-project.vercel.app
 # NEXTAUTH_SECRET=<產生的隨機字串>
+# EXPERIMENTAL_OCR=1
 # ADMIN_USER_IDS=U1234567890abcdef
 

@@ -95,7 +95,13 @@ export async function POST(request: NextRequest) {
       throw new Error('OCR 回傳內容為空');
     }
 
-    const ocrResult = JSON.parse(content) as Partial<ImageGuess>;
+    let ocrResult: Partial<ImageGuess>;
+    try {
+      ocrResult = JSON.parse(content) as Partial<ImageGuess>;
+    } catch (parseError) {
+      console.error('OCR JSON 解析失敗:', parseError, 'Content:', content);
+      throw new Error('OCR 回傳格式錯誤，無法解析 JSON');
+    }
 
     // 驗證和補全結果
     const imageGuess: ImageGuess = {
@@ -124,4 +130,7 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+
+
 

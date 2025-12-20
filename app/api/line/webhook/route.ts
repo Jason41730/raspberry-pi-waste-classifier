@@ -187,6 +187,12 @@ export async function POST(request: NextRequest) {
           }
 
           const ocrResult = await ocrResponse.json();
+          
+          // 驗證 OCR 結果格式
+          if (!ocrResult.success || !ocrResult.guess) {
+            throw new Error('OCR API 回傳格式錯誤');
+          }
+          
           const guess = ocrResult.guess;
 
           // 4. 根據識別結果決定流程

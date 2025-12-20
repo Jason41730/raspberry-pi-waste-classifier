@@ -397,3 +397,6 @@ if (event.type === 'message' && event.message.type === 'text') {
 
 這樣既能獲得 JayLin 設計的優點，又能保持專案架構的一致性。
 
+
+
+

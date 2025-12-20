@@ -51,3 +51,6 @@ export async function clearPendingExpense(userId: string): Promise<void> {
   await db.collection(COLLECTIONS.PENDING_EXPENSES).deleteOne({ userId });
 }
 
+
+
+
